@@ -12,6 +12,7 @@ import { openExternalLink } from "@/lib/settings/openExternalLink";
 type DesignLibrary = "mobbin" | "refero" | "details";
 
 const LABEL: Record<DesignLibrary, string> = { mobbin: "Mobbin", refero: "Refero", details: "Details" };
+const ICON: Record<DesignLibrary, string> = { mobbin: "/logos/integrations/mobbin.svg", refero: "/logos/refero.svg", details: "/logos/integrations/details.png" };
 
 const BUTTON =
   "rounded-[6px] border-[0.5px] border-[#D4D4D4] bg-white px-2.5 py-1 text-[12px] font-medium text-[#171717] shadow-[0_1px_5px_-3.5px_rgba(0,0,0,0.5)] disabled:opacity-60";
@@ -68,21 +69,27 @@ export function ScreenLibraryPicker({ projectId, label }: { projectId: string; l
   if (!library?.choices) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] font-medium text-[#171717]">{label}</p>
-    <div role="radiogroup" aria-label={label} className="flex gap-2">
-      {library.choices.map((choice) => (
-        <button
-          key={choice}
-          type="button"
-          role="radio"
-          aria-checked={library.screens === choice}
-          onClick={() => void setScreenLibrary({ projectId: projectId as Id<"projects">, screenLibrary: choice })}
-          className={library.screens === choice ? `${BUTTON} border-[#7B76DF] bg-[#F5F4FF] text-[#221E6C]` : BUTTON}
-        >
-          {LABEL[choice]}
-        </button>
-      ))}
-    </div>
+      <p className="text-[13px] font-medium leading-none text-[#171717]">{label}</p>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+        {library.choices.map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            role="radio"
+            aria-checked={library.screens === choice}
+            onClick={() => void setScreenLibrary({ projectId: projectId as Id<"projects">, screenLibrary: choice })}
+            className={[
+              "inline-flex min-w-[132px] items-center gap-2 rounded-[8px] border px-3 py-[10px] text-left transition-colors",
+              library.screens === choice
+                ? "border-[#7B76DF] bg-[#F5F4FF] shadow-[0_0.45px_1px_rgba(10,10,10,0.15)]"
+                : "border-transparent bg-[#F5F5F5] shadow-[0_0.45px_1px_rgba(10,10,10,0.25)] hover:bg-[#EFEFEF]",
+            ].join(" ")}
+          >
+            <img src={ICON[choice]} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
+            <span className="text-[13px] font-medium leading-none text-[#171717]">{LABEL[choice]}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
