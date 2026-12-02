@@ -17,14 +17,15 @@ type SidebarCreditsCardProps = {
   collapsed: boolean;
   onTopUp: () => void;
   onManagePlan: () => void;
-  onExhausted?: () => void;
+  /** Called when the balance runs out, and again when credits come back (a top-up or a new plan). */
+  onExhaustedChange?: (exhausted: boolean) => void;
 };
 
 export function SidebarCreditsCard({
   collapsed,
   onTopUp,
   onManagePlan,
-  onExhausted,
+  onExhaustedChange,
 }: SidebarCreditsCardProps) {
   const credits = useCreditSummaryQuery();
   const overview = useSettingsOverviewQuery();
@@ -54,10 +55,8 @@ export function SidebarCreditsCard({
   const periodLabel = subscription ? subscriptionPeriodLabel(subscription, "sidebar") : null;
 
   useEffect(() => {
-    if (isOutOfCredits) {
-      onExhausted?.();
-    }
-  }, [isOutOfCredits, onExhausted]);
+    if (!isLoading) onExhaustedChange?.(isOutOfCredits);
+  }, [isLoading, isOutOfCredits, onExhaustedChange]);
 
   if (collapsed) {
     return null;
