@@ -1,4 +1,5 @@
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { creditsPopupAfterBalance } from "./creditsPopup";
 import { cn } from "../cn";
 import { useCreditSummaryQuery } from "../data/useCreditSummaryQuery";
 import { useSettingsOverviewQuery } from "../data/useSettingsOverviewQuery";
@@ -17,7 +18,7 @@ type SidebarCreditsCardProps = {
   collapsed: boolean;
   onTopUp: () => void;
   onManagePlan: () => void;
-  /** Called when the balance runs out, and again when credits come back (a top-up or a new plan). */
+  /** true when the balance runs out, false when it goes up again (a top-up or a new plan). */
   onExhaustedChange?: (exhausted: boolean) => void;
 };
 
@@ -35,7 +36,6 @@ export function SidebarCreditsCard({
   const granted = credits.data?.granted ?? 0;
   const usedTotal = credits.data?.usedTotal ?? 0;
   const usedByKind = credits.data?.usedByKind ?? { voice: 0, moodboard: 0, reference: 0, other: 0 };
-  const isOutOfCredits = granted > 0 && remaining <= 0;
   const usedLabel = formatCreditsUsedLabel(usedTotal, granted);
   const usedBarWidth = creditsUsedBarWidth(usedTotal, granted);
   const isLoading = credits.isLoading;
@@ -54,9 +54,13 @@ export function SidebarCreditsCard({
     : null;
   const periodLabel = subscription ? subscriptionPeriodLabel(subscription, "sidebar") : null;
 
+  const previousRemaining = useRef<number | null>(null);
   useEffect(() => {
-    if (!isLoading) onExhaustedChange?.(isOutOfCredits);
-  }, [isLoading, isOutOfCredits, onExhaustedChange]);
+    if (isLoading) return;
+    const open = creditsPopupAfterBalance(previousRemaining.current, remaining, granted);
+    previousRemaining.current = remaining;
+    if (open !== null) onExhaustedChange?.(open);
+  }, [isLoading, remaining, granted, onExhaustedChange]);
 
   if (collapsed) {
     return null;
