@@ -57,7 +57,11 @@ export function ProjectsOverviewView() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const projectsQuery = useProjectsQuery();
-  const projects = projectsQuery.data ?? [];
+  // Newest first, by the Created date the list shows.
+  const projects = useMemo(
+    () => [...(projectsQuery.data ?? [])].sort((a, b) => b.startDate - a.startDate),
+    [projectsQuery.data],
+  );
 
   const filteredProjects = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -173,8 +177,8 @@ function ProjectsTable({
   onOpenProjectDetails: (projectId: string) => void;
 }) {
   return (
-    <div className="overflow-hidden rounded-[10px] bg-[#f5f5f5] p-[4px]">
-      <div className="hidden grid-cols-[minmax(190px,1.4fr)_minmax(92px,0.7fr)_minmax(120px,0.9fr)_minmax(98px,0.75fr)_minmax(104px,0.65fr)] gap-[20px] px-[16px] py-[12px] xl:grid">
+    <div className="@container overflow-hidden rounded-[10px] bg-[#f5f5f5] p-[4px]">
+      <div className="hidden grid-cols-[minmax(190px,1.4fr)_minmax(92px,0.7fr)_minmax(120px,0.9fr)_minmax(98px,0.75fr)_minmax(104px,0.65fr)] gap-[20px] px-[16px] py-[12px] @3xl:grid">
         {TABLE_COLUMNS.map((column) => (
           <p
             key={column}
@@ -185,7 +189,7 @@ function ProjectsTable({
         ))}
       </div>
 
-      <div className="flex w-full flex-col gap-[18px] rounded-[8px] bg-gradient-to-b from-white to-[#fafafa] px-[12px] pb-[16px] pt-[12px] shadow-[0px_0.45px_0.5px_0px_rgba(10,10,10,0.25)] xl:gap-[24px] xl:px-[16px] xl:pb-[20px] xl:pt-[16px]">
+      <div className="flex w-full flex-col gap-[18px] rounded-[8px] bg-gradient-to-b from-white to-[#fafafa] px-[12px] pb-[16px] pt-[12px] shadow-[0px_0.45px_0.5px_0px_rgba(10,10,10,0.25)] @3xl:gap-[24px] @3xl:px-[16px] @3xl:pb-[20px] @3xl:pt-[16px]">
         {error ? (
           <p className="py-[4px] text-[13px] font-medium text-[#b91c1c]">
             Could not load projects. Sign in to Stage from Settings to see live projects.
@@ -245,10 +249,10 @@ function ProjectTableRow({
             onOpenProject(project.id);
           }
         }}
-        className="group grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[10px] gap-y-[10px] text-left outline-none xl:grid-cols-[minmax(190px,1.4fr)_minmax(92px,0.7fr)_minmax(120px,0.9fr)_minmax(98px,0.75fr)_minmax(104px,0.65fr)] xl:gap-[20px]"
+        className="group grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-[10px] gap-y-[10px] text-left outline-none @3xl:grid-cols-[minmax(190px,1.4fr)_minmax(92px,0.7fr)_minmax(120px,0.9fr)_minmax(98px,0.75fr)_minmax(104px,0.65fr)] @3xl:gap-[20px]"
         aria-label={`Open ${project.name}`}
       >
-        <div className="col-span-2 flex min-w-0 items-center gap-[8px] xl:col-span-1">
+        <div className="col-span-2 flex min-w-0 items-center gap-[8px] @3xl:col-span-1">
           {project.projectImageUrl ? (
             <img
               src={project.projectImageUrl}
@@ -265,19 +269,19 @@ function ProjectTableRow({
           </p>
         </div>
 
-        <div className="col-start-3 row-start-1 flex min-w-0 items-center justify-end xl:col-auto xl:row-auto xl:justify-start">
+        <div className="col-start-3 row-start-1 flex min-w-0 items-center justify-end @3xl:col-auto @3xl:row-auto @3xl:justify-start">
           <span className={cn("rounded-[2px] px-[6px] py-[2px] text-[12px] font-normal leading-[1.25]", statusClassName)}>
             {statusLabel}
           </span>
         </div>
 
-        <p className="col-span-2 min-w-0 text-[12px] font-medium leading-[1.25] text-[#737373] xl:col-auto xl:text-[13px] xl:text-[#525252]">
-          <span className="xl:hidden">Type: </span>
+        <p className="col-span-2 min-w-0 text-[12px] font-medium leading-[1.25] text-[#737373] @3xl:col-auto @3xl:text-[13px] @3xl:text-[#525252]">
+          <span className="@3xl:hidden">Type: </span>
           {typeLabel}
         </p>
 
-        <p className="min-w-0 text-right text-[12px] font-medium leading-[1.25] text-[#737373] xl:text-left xl:text-[13px] xl:text-[#525252]">
-          <span className="xl:hidden">Created: </span>
+        <p className="min-w-0 text-right text-[12px] font-medium leading-[1.25] text-[#737373] @3xl:text-left @3xl:text-[13px] @3xl:text-[#525252]">
+          <span className="@3xl:hidden">Created: </span>
           {createdLabel}
         </p>
 
@@ -288,7 +292,7 @@ function ProjectTableRow({
             onOpenProjectDetails(project.id);
           }}
           className={cn(
-            "col-span-3 flex min-w-0 cursor-pointer items-center gap-[8px] text-left text-[13px] font-medium leading-[1.25] text-[#171717] xl:col-auto",
+            "col-span-3 flex min-w-0 cursor-pointer items-center gap-[8px] text-left text-[13px] font-medium leading-[1.25] text-[#171717] @3xl:col-auto",
             "transition-colors hover:text-[#463fba]",
           )}
           aria-label={`See details for ${project.name}`}
