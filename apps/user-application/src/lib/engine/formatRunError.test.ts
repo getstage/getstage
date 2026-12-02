@@ -64,3 +64,29 @@ test("an MCP server's sign-in challenge is not shown as Codex being logged out",
   });
   assert.doesNotMatch(message, /not logged in/);
 });
+
+test("an error that only mentions OAuth or a sign-in elsewhere doesn't say Claude is logged out", () => {
+  const message = toEngineErrorUserMessage(
+    {
+      code: "provider_process_failed",
+      message: "Figma OAuth token could not be refreshed for the export.",
+      retryable: false,
+      providerId: "claude",
+    },
+    CHAT_RUN_FAILED_USER_MESSAGE,
+  );
+  assert.doesNotMatch(message, /not logged in/);
+});
+
+test("Claude's own login error still says to log in", () => {
+  const message = toEngineErrorUserMessage(
+    {
+      code: "provider_process_failed",
+      message: "Not logged in · Please run /login",
+      retryable: false,
+      providerId: "claude",
+    },
+    CHAT_RUN_FAILED_USER_MESSAGE,
+  );
+  assert.match(message, /Claude is not logged in/);
+});

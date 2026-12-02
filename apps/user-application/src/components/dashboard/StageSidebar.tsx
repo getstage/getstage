@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import type { DashboardProject } from "@/models/dashboard/dashboard";
 import { getActiveProjectId, isSidebarNavActive, SIDEBAR_NAV_ITEMS } from "@/lib/dashboard/sidebarNav";
@@ -48,10 +48,6 @@ export function StageSidebar({
   const activeProjectId = getActiveProjectId(pathname);
   const search = useSidebarSearch(projects, collapsed);
   const [isCreditsExhaustedModalOpen, setIsCreditsExhaustedModalOpen] = useState(false);
-  const handleCreditsExhausted = useCallback(() => {
-    setIsCreditsExhaustedModalOpen(true);
-  }, []);
-
   useEffect(() => {
     function handleCreditsExhausted() {
       setIsCreditsExhaustedModalOpen(true);
@@ -128,7 +124,7 @@ export function StageSidebar({
           collapsed={collapsed}
           onTopUp={openBilling}
           onManagePlan={openBilling}
-          onExhausted={handleCreditsExhausted}
+          onExhaustedChange={setIsCreditsExhaustedModalOpen}
         />
 
         {!collapsed ? <div className="h-px w-full shrink-0 bg-[#E5E5E5]" /> : null}

@@ -44,16 +44,10 @@ async fn probe_claude_cli_auth(binary: &str) -> Option<LocalAuthProbe> {
     .await
     .ok()?;
 
-    if result.code != Some(0) {
-        return Some(LocalAuthProbe::NotAuthenticated);
-    }
-
-    let payload = result.stdout.trim();
-    if payload.is_empty() {
-        return None;
-    }
-
-    let value = serde_json::from_str::<Value>(payload).ok()?;
+    // Only the CLI's own answer counts: `claude auth status` exits non-zero both when logged out
+    // ({"loggedIn": false}) and when it can't answer at all (older versions without `auth status`).
+    // Without a JSON answer, fall back to the auth files instead of calling the user logged out.
+    let value = serde_json::from_str::<Value>(result.stdout.trim()).ok()?;
     let logged_in = value
         .get("loggedIn")
         .and_then(Value::as_bool)

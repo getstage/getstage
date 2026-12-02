@@ -79,7 +79,8 @@ function looksLikeProviderAuthFailure(text: string) {
   ) {
     return false;
   }
-  return /auth|login|not authenticated|sign in|401|failed to authenticate|not logged in/i.test(
+  // The provider's own login errors only: a bare "auth" or "login" also matches OAuth, authors and Stage's sign-in.
+  return /not authenticated|invalid authentication|failed to authenticate|authentication_error|auth login|auth status|not logged in|\b401\b/i.test(
     text,
   );
 }
