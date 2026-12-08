@@ -91,7 +91,8 @@ export function createServer() {
       "create_project",
       {
         ...about("create_project"),
-        description: "Create a Stage project in the user's own workspace.",
+        description:
+          "Create a Stage project in the user's own workspace. If clientEmail already belongs to an existing client, the project is added to that client and its saved name is kept (clientName is ignored); the response then says so in clientNameKept.",
         inputSchema: z.object({
           name: z.string().min(1),
           clientName: z.string().min(1).describe("Client or company the work is for; the user's own name for personal work."),

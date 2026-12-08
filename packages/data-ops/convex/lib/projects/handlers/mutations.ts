@@ -29,7 +29,11 @@ export const createProjectForApi = internalMutation({
     const email = args.clientEmail && normalizeEmailAddress(args.clientEmail);
     const clients = email ? await ctx.db.query("clients").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect() : [];
     const sameEmail = clients.find((client) => client.email && normalizeEmailAddress(client.email) === email);
-    return createProjectForUser(ctx, sameEmail ? { ...args, clientName: sameEmail.name } : args);
+    const project = await createProjectForUser(ctx, sameEmail ? { ...args, clientName: sameEmail.name } : args);
+    // Say so when the requested name wasn't saved, so the AI tool doesn't tell the user it was.
+    return sameEmail && sameEmail.name !== args.clientName
+      ? { ...project, clientNameKept: `${args.clientEmail} already belongs to the client "${sameEmail.name}", so the project was added to that client and "${args.clientName}" was not saved.` }
+      : project;
   },
 });
 
