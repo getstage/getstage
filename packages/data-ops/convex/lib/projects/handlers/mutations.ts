@@ -6,6 +6,7 @@ import {
 } from "../../../domain/projects/apiReadModel";
 import { recomputeProjectState } from "../../../domain/projects/readModel";
 import { createProjectArgsValidator } from "../../../models/projects/validators";
+import { resolveSpaceContext } from "../../../domain/collaborators/service";
 import {
   addPhaseForUser,
   addTaskForUser,
@@ -26,8 +27,10 @@ export const createProjectForApi = internalMutation({
   handler: async (ctx, args) => {
     // An AI tool can't pick a client from a list: when a client with this email already exists,
     // the project goes to that client (the Mac app would make the user pick it).
+    // Clients belong to the workspace's owner, the same place createProjectForUser saves them.
     const email = args.clientEmail && normalizeEmailAddress(args.clientEmail);
-    const clients = email ? await ctx.db.query("clients").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect() : [];
+    const { ownerUserId } = await resolveSpaceContext(ctx, args.userId, args.spaceOwnerId);
+    const clients = email ? await ctx.db.query("clients").withIndex("by_user", (q) => q.eq("userId", ownerUserId)).collect() : [];
     const sameEmail = clients.find((client) => client.email && normalizeEmailAddress(client.email) === email);
     const project = await createProjectForUser(ctx, sameEmail ? { ...args, clientName: sameEmail.name } : args);
     // Say so when the requested name wasn't saved, so the AI tool doesn't tell the user it was.
