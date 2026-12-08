@@ -108,8 +108,15 @@ const COLOR_FIELDS: Array<{ role: StyleGuideColorRole; label: string; hint: stri
 ];
 
 export function ColorsSection({ spec, update, mode, onModeChange }: SectionProps & { mode: ThemeMode; onModeChange: (mode: ThemeMode) => void }) {
-  const set = (role: StyleGuideColorRole, hex: string) =>
+  const set = (role: StyleGuideColorRole, hex: string) => {
+    const previous = spec.colors[mode][role].toLowerCase();
     update("colors", { ...spec.colors, [mode]: { ...spec.colors[mode], [role]: hex } });
+    // The UI areas in Advanced started as copies of these colours: the ones still on the old colour follow it,
+    // the ones the user gave their own colour keep it.
+    if (spec.roles.some((area) => area[mode].toLowerCase() === previous)) {
+      update("roles", spec.roles.map((area) => (area[mode].toLowerCase() === previous ? { ...area, [mode]: hex } : area)));
+    }
+  };
   return (
     <Section
       icon={<Icon name="colors" size={16} />}

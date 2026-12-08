@@ -86,11 +86,13 @@ function groupId(title: string) {
 
 /** The searches a Research run makes, one per screen type, as the Mac engine builds them; none without a connected library. */
 export function referenceSearches(input: ResearchSearchInput, libraries: ConnectedLibraries, choice?: ScreenLibrary): ReferenceSearch[] {
+  // The project's industry and a few words from its brief keep every search in the project's own field.
+  const qualifier = [input.industry.trim(), projectDescriptor(input)].filter(Boolean).join(" ");
   if (input.category === "websites") {
     const source = libraries.details ? "details" : libraries.mobbin ? "mobbin-sections" : null;
     if (!source) return [];
     const sections = input.screenTypes.length > 0 ? input.screenTypes.slice(0, 5) : DEFAULT_DETAILS_SECTIONS;
-    return sections.map((section) => ({ id: groupId(section), title: section, source, platform: "web", query: `marketing website ${section} section` }));
+    return sections.map((section) => ({ id: groupId(section), title: section, source, platform: "web", query: `marketing website ${section} section ${qualifier}`.trim() }));
   }
   const library = appScreenLibrary(libraries, choice);
   if (!library) return [];
@@ -98,7 +100,6 @@ export function referenceSearches(input: ResearchSearchInput, libraries: Connect
   // Like the engine: any type it doesn't know (e.g. a website section) falls back to the five defaults.
   const allKnown = input.screenTypes.length > 0 && input.screenTypes.every((type) => APP_SCREEN_TYPES.has(type));
   const types = allKnown ? [...new Set(input.screenTypes)] : [...DEFAULT_REFERO_APP_SECTIONS];
-  const qualifier = [input.industry.trim(), projectDescriptor(input)].filter(Boolean).join(" ");
   return types.map((type) => {
     const pattern = APP_PATTERNS[type]?.[platform] ?? `${platform === "ios" ? "mobile app" : "web app"} ${type} interface`;
     return { id: groupId(type), title: type, source: `${library}-screens`, platform, query: `${pattern} ${qualifier}`.trim() };

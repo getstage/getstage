@@ -22,8 +22,8 @@ describe("Research references (engine port)", () => {
   it("searches Details per website section, or Mobbin sections when only Mobbin is connected", () => {
     const website = { ...input, category: "websites" as const, screenTypes: ["Hero", "Pricing"] };
     expect(referenceSearches(website, both)).toEqual([
-      { id: "ui-patterns-hero", title: "Hero", source: "details", platform: "web", query: "marketing website Hero section" },
-      { id: "ui-patterns-pricing", title: "Pricing", source: "details", platform: "web", query: "marketing website Pricing section" },
+      { id: "ui-patterns-hero", title: "Hero", source: "details", platform: "web", query: "marketing website Hero section SaaS board squad plan issues weekly" },
+      { id: "ui-patterns-pricing", title: "Pricing", source: "details", platform: "web", query: "marketing website Pricing section SaaS board squad plan issues weekly" },
     ]);
     expect(referenceSearches(website, { ...none, mobbin: true }).map((search) => search.source)).toEqual(["mobbin-sections", "mobbin-sections"]);
   });

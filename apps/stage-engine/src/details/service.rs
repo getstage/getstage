@@ -51,7 +51,7 @@ impl DetailsService {
         let mut selected = Vec::new();
 
         for (category_index, section) in requests.iter().enumerate() {
-            let query = details_section_query(section);
+            let query = details_section_query(section, input);
             let search = self
                 .call_tool(
                     "search_inspirations",
@@ -123,7 +123,7 @@ impl DetailsService {
             .enumerate()
             .map(|(index, section)| ReferoCategorySearch {
                 category: ReferoUiPatternCategory::WebsiteSection,
-                query: details_section_query(&section),
+                query: details_section_query(&section, input),
                 section: Some(section),
                 references: std::mem::take(&mut buckets[index]),
             })
@@ -283,8 +283,10 @@ fn details_section_search_requests(selected: &[String]) -> Vec<String> {
     selected.iter().take(5).cloned().collect()
 }
 
-fn details_section_query(section: &str) -> String {
-    format!("marketing website {section} section")
+/// The section plus the project's industry, so Details doesn't answer with sites from other fields
+/// (projectContext alone wasn't enough to keep them in the industry).
+fn details_section_query(section: &str, input: &ResearchInput) -> String {
+    format!("marketing website {section} section {}", input.industry.trim()).trim_end().to_string()
 }
 
 #[cfg(test)]
