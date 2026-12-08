@@ -98,7 +98,8 @@ jobs:
       - lint-stage-engine
       - test-desktop
     environment: ${{ needs.resolve-environment.outputs.environment }}
-    runs-on: macos-15
+    # Werner's Mac (self-hosted runner "stage-mac"): GitHub's hosted Mac pool kept queueing or dropping builds.
+    runs-on: [self-hosted, stage-mac]
     strategy:
       fail-fast: false
       matrix:
