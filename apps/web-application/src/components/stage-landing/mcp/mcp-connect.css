@@ -97,4 +97,7 @@
 .mcp-action-slot[hidden]{display:none}
 
 
+#stage-mcp-dialog:is([data-mcp-agent=claude],[data-mcp-agent=chatgpt]) .mcp-setup-slot:has(.mcp-code-control[hidden]){height:18px}
+
+
 @media(max-width:380px){.mcp-tabs{gap:2px}.mcp-tabs button{gap:6px;padding:6px 8px;font-size:12px}}

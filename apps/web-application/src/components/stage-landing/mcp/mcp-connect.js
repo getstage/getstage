@@ -14,14 +14,34 @@ export function mountMcpGuide(endpoint) {
     chevron: svg('<path d="m9 6 6 6-6 6"/>'),
     up: svg('<path d="M12 18V6m-5 5 5-5 5 5"/>')
   };
-  const prompt = 'Start a new Stage project for my app.';
+  const projectListPrompt = 'Use Stage to list my projects.';
+  const otherAgentPrompt = 'Start a new Stage project for my app.';
   const agents = {
-    chatgpt: {name:'ChatGPT', icon:'chatgpt', url:'https://chatgpt.com/plugins', action:'Connect to ChatGPT', copyStep:null, value:endpoint, steps:['Open Plugins in ChatGPT','Connect Stage and sign in','Mention @Stage in any chat']},
-    claude: {name:'Claude', icon:'claude', url:'https://claude.ai/settings/connectors', action:'Connect to Claude', copyStep:1, value:endpoint, steps:['Add a custom connector','Enter Stage’s server URL','Ask in any chat']},
+    chatgpt: {
+      name: 'ChatGPT',
+      icon: 'chatgpt',
+      url: 'https://chatgpt.com/plugins/plugin_asdk_app_6af8743def788191af4d7406aea425fc',
+      action: 'Open Stage in ChatGPT',
+      copyStep: null,
+      value: endpoint,
+      steps: ['Find Stage in Plugins', 'Install and connect', 'Mention @Stage in a chat'],
+    },
+    claude: {
+      name: 'Claude',
+      icon: 'claude',
+      url: 'https://claude.ai/directory/stage',
+      action: 'Open Stage in Claude',
+      copyStep: null,
+      value: endpoint,
+      steps: ['Find Stage in Claude', 'Connect and sign in', 'Start a chat with Stage'],
+    },
     other: {name:'your agent', icon:'other', action:'Copy server URL', copyStep:0, value:endpoint, steps:['Add a remote HTTP MCP server','Sign in to your Stage account','Ask your agent to start a project']}
   };
   const stepDuration=()=>sceneDuration(motionContext());
-  let active='claude', step=0, previousFocus, previousOverflow, copyTimer, carousel, disposeScene=()=>{};
+  let active='claude', step=0, previousFocus, previousOverflow, copyTimer, carousel;
+  let disposeScene=()=>{};
+  let removeOutgoingScene=()=>{};
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const dialog=document.createElement('dialog');
   dialog.id='stage-mcp-dialog';
   dialog.className='mcp-dialog';
@@ -41,12 +61,12 @@ export function mountMcpGuide(endpoint) {
         <div class="mcp-setup-slot"><div class="mcp-code-control" hidden><span id="mcp-code-label" class="mcp-code-label">MCP server URL</span><div class="mcp-code-box"><code id="mcp-code" tabindex="0" aria-labelledby="mcp-code-label"></code><button type="button" class="mcp-copy" aria-label="Copy setup value">${icons.copy}<span>Copy URL</span></button></div></div><span class="mcp-copy-status" role="status" aria-live="polite"></span></div>
       </section>
       <div class="mcp-action-slot"></div>
-      <p class="mcp-footer">Needs a Stage account. <a href="/auth?mode=signup" target="_blank" rel="noopener noreferrer">Create one</a></p>
+      <p class="mcp-footer"><span class="mcp-account-requirement">Needs a Stage account.</span> <a href="/auth?mode=signup" target="_blank" rel="noopener noreferrer">Create one</a></p>
       </div>
     </div>`;
   document.body.append(dialog);
   const find=selector=>dialog.querySelector(selector);
-  const motionContext=()=>({agent:active,name:agents[active].name,icon:agents[active].icon,step,icons,endpoint,prompt});
+  const motionContext=()=>({agent:active,name:agents[active].name,icon:agents[active].icon,step,icons,endpoint,prompt:active==='other'?otherAgentPrompt:active==='chatgpt'?'List my Stage projects.':projectListPrompt});
   const copyButtonContent=(copied=false)=>`${icons[copied?'check':'copy']}<span>${copied?'Copied':'Copy URL'}</span>`;
   function setCopyFeedback(copied){
     const inline=find('.mcp-copy'),action=find('[data-mcp-copy-action]');
@@ -61,10 +81,11 @@ export function mountMcpGuide(endpoint) {
   function stopCarousel(){clearTimeout(carousel);}
   function startCarousel(delay=stepDuration()){
     stopCarousel();
-    if(!dialog.open)return;
+    if(!dialog.open || reducedMotion.matches)return;
     carousel=setTimeout(()=>{if(document.hidden){startCarousel(1000);return;}step=(step+1)%3;render();startCarousel();},delay);
   }
   function render(){
+    const previousAgent=dialog.dataset.mcpAgent;
     const agent=agents[active];
     dialog.dataset.mcpAgent=active;
     dialog.dataset.currentStep=String(step);
@@ -73,14 +94,35 @@ export function mountMcpGuide(endpoint) {
     find('#mcp-agent-name').textContent=agent.name;
     dialog.querySelectorAll('[data-mcp-tab]').forEach(button=>{const selected=button.dataset.mcpTab===active;button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;});
     find('#mcp-guide').setAttribute('aria-labelledby',`mcp-tab-${active}`);
-    disposeScene();
     const illustration=find('.mcp-illustration');
-    illustration.innerHTML=sceneMarkup(motionContext());
-    disposeScene=mountScene(illustration,motionContext());
+    const previousLayer=illustration.lastElementChild;
+    removeOutgoingScene();
+    const overlap=previousLayer && previousAgent===active && !reducedMotion.matches;
+    disposeScene(Boolean(overlap));
+    const layer=document.createElement('div');
+    layer.className='mcp-scene-layer';
+    const context=motionContext();
+    layer.innerHTML=sceneMarkup(context);
+    if(overlap){
+      // The old beat stops moving while the next one arrives over it.
+      const opacity=Number(getComputedStyle(previousLayer).opacity);
+      const exit=previousLayer.animate([{opacity},{opacity:0}],{duration:260,easing:'ease-out',fill:'forwards'});
+      removeOutgoingScene=()=>{exit.cancel();previousLayer.remove();};
+      exit.finished.then(removeOutgoingScene,()=>{});
+      layer.animate(
+        [{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],
+        {duration:360,easing:'cubic-bezier(.25,.8,.25,1)',fill:'both'},
+      );
+      illustration.append(layer);
+    }else{
+      illustration.replaceChildren(layer);
+    }
+    disposeScene=mountScene(layer.firstElementChild,context);
     find('.mcp-step-number').textContent=step+1;
     find('#mcp-step-title').textContent=agent.steps[step];
     dialog.querySelectorAll('[data-mcp-step]').forEach((button,i)=>{button.setAttribute('aria-label',`Step ${i+1}: ${agent.steps[i]}`);if(i===step)button.setAttribute('aria-current','step');else button.removeAttribute('aria-current');button.innerHTML='<span></span>';});
-    find('.mcp-code-control').hidden=step!==agent.copyStep;
+    find('.mcp-code-control').hidden = step !== agent.copyStep;
+    find('.mcp-account-requirement').textContent=active==='other'?'Needs a Stage account.':'Requires a Stage account with an eligible plan or trial.';
     find('#mcp-code').textContent=agent.value;
     find('.mcp-copy').setAttribute('aria-label','Copy server URL');
     find('.mcp-copy').classList.remove('is-copied');
@@ -88,7 +130,7 @@ export function mountMcpGuide(endpoint) {
     find('.mcp-copy-status').textContent='';
     clearTimeout(copyTimer);
     find('.mcp-action-slot').hidden=!agent.url && step===agent.copyStep;
-    find('.mcp-action-slot').innerHTML=agent.url?`<a class="button button-primary mcp-primary" href="${agent.url}" target="_blank" rel="noopener noreferrer" ${active==='chatgpt'?'data-mcp-connect-chatgpt title="Copies the Stage server URL and opens ChatGPT"':''}>${agent.action}${icons.arrow}</a>`:`<button class="button button-primary mcp-primary" type="button" data-mcp-copy-action aria-live="polite">${agent.action}${icons.copy}</button>`;
+    if(previousAgent!==active || !find('.mcp-action-slot').firstElementChild) find('.mcp-action-slot').innerHTML=agent.url?`<a class="button button-primary mcp-primary" href="${agent.url}" target="_blank" rel="noopener noreferrer">${agent.action}${icons.arrow}</a>`:`<button class="button button-primary mcp-primary" type="button" data-mcp-copy-action aria-live="polite">${agent.action}${icons.copy}</button>`;
   }
   async function copy(){
     stopCarousel();
@@ -111,7 +153,11 @@ export function mountMcpGuide(endpoint) {
   function open(trigger){
     if(dialog.open)return;
     previousFocus=trigger || document.activeElement;previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
-    active='claude';step=0;dialog.showModal();render();startCarousel();
+    active = 'claude';
+    step = 0;
+    dialog.showModal();
+    render();
+    startCarousel();
   }
   function restorePage(){
     document.body.style.overflow=previousOverflow;
@@ -120,6 +166,8 @@ export function mountMcpGuide(endpoint) {
     clearTimeout(copyTimer);
     stopCarousel();
     disposeScene();
+    removeOutgoingScene();
+    find('.mcp-illustration').replaceChildren();
   }
   dialog.addEventListener('close',restorePage);
   dialog.addEventListener('click',event=>{
@@ -128,7 +176,7 @@ export function mountMcpGuide(endpoint) {
     if(target.closest('.mcp-close'))dialog.close();
     const tab=target.closest('[data-mcp-tab]');if(tab){active=tab.dataset.mcpTab;step=0;render();startCarousel();}
     const dot=target.closest('[data-mcp-step]');if(dot){step=Number(dot.dataset.mcpStep);render();startCarousel();}
-    if(target.closest('.mcp-copy')||target.closest('[data-mcp-copy-action]')||target.closest('[data-mcp-connect-chatgpt]'))copy();
+    if(target.closest('.mcp-copy')||target.closest('[data-mcp-copy-action]'))copy();
   });
   find('.mcp-tabs').addEventListener('keydown',event=>{
     const tabs=[...dialog.querySelectorAll('[data-mcp-tab]')],current=tabs.indexOf(document.activeElement);if(current<0)return;
