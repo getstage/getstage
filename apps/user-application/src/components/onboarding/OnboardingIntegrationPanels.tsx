@@ -6,7 +6,7 @@ import {
   FigmaSection,
   FigmaStepHeader,
 } from "@/components/onboarding/OnboardingFigmaPrimitives";
-import { useProviderRefresh, useProviderStatus } from "@/hooks/engine/useProviderStatus";
+import { useProviderCliAutoSetup, useProviderRefresh, useProviderStatus } from "@/hooks/engine/useProviderStatus";
 import { useProviderPreferences } from "@/hooks/engine/useProviderPreferences";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/convex";
@@ -121,6 +121,7 @@ function ProviderCliOnboardingSetup({
   const provider = providers.data?.providers.find((entry) => entry.id === providerId);
   const issue = providerCliSetupIssue(provider);
   const ready = isProviderCliReady(provider);
+  useProviderCliAutoSetup(providerId, ready);
   const steps = getProviderCliSetupSteps(providerId);
 
   async function copyCommand(command: string) {

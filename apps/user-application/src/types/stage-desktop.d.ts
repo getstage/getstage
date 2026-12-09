@@ -65,6 +65,7 @@ export type StageDesktopApi = {
     listProviders: () => Promise<ProviderListResponse>;
     refreshProviders: () => Promise<ProviderListResponse>;
     updateProvider: (providerId: ProviderId) => Promise<ProviderUpdateResponse>;
+    setUpProvider: (providerId: ProviderId) => Promise<void>;
     startRun: (request: StartRunRequest) => Promise<StartRunResponse>;
     cancelRun: (runId: string) => Promise<CancelRunResponse>;
     createFigmaExport: (request: CreateFigmaExportRequest) => Promise<CreateFigmaExportResponse>;

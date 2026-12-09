@@ -11,6 +11,7 @@ export const IPC_CHANNELS = {
   engineListProviders: "engine:list-providers",
   engineRefreshProviders: "engine:refresh-providers",
   engineUpdateProvider: "engine:update-provider",
+  engineSetUpProvider: "engine:set-up-provider",
   engineStartRun: "engine:start-run",
   engineCancelRun: "engine:cancel-run",
   engineCreateFigmaExport: "engine:create-figma-export",

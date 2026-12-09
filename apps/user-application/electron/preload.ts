@@ -69,6 +69,7 @@ const stageDesktop = {
     refreshProviders: () => ipcRenderer.invoke(IPC_CHANNELS.engineRefreshProviders),
     updateProvider: (providerId: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.engineUpdateProvider, providerId),
+    setUpProvider: (providerId: string) => ipcRenderer.invoke(IPC_CHANNELS.engineSetUpProvider, providerId),
     startRun: (request: StartRunRequest) =>
       ipcRenderer.invoke(IPC_CHANNELS.engineStartRun, request),
     cancelRun: (runId: string) => ipcRenderer.invoke(IPC_CHANNELS.engineCancelRun, runId),

@@ -23,6 +23,7 @@ import {
   type RunEvent,
 } from "@stage/data-ops/contracts";
 import { putSignedR2Upload } from "./helpers/r2-upload";
+import { setUpProviderCli } from "./helpers/provider-setup";
 import {
   captureWireframeFigmaNodes,
   captureWireframeHtmlPng,
@@ -222,6 +223,10 @@ export function registerIpcHandlers({
       }),
     );
   });
+
+  ipcMain.handle(IPC_CHANNELS.engineSetUpProvider, (_event, providerId: unknown) =>
+    setUpProviderCli(providerIdSchema.parse(providerId)),
+  );
 
   ipcMain.handle(IPC_CHANNELS.engineUpdateProvider, async (_event, providerId: unknown) => {
     const parsedProviderId = providerIdSchema.parse(providerId);
