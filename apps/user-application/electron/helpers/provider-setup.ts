@@ -14,6 +14,7 @@ const SETUP: Record<ProviderId, { installer: string; loggedIn: string[]; login: 
 const INSTALL_TIMEOUT_MS = 5 * 60 * 1000;
 const LOGIN_TIMEOUT_MS = 10 * 60 * 1000;
 const logins = new Map<ProviderId, ChildProcess>();
+const setups = new Map<ProviderId, Promise<void>>();
 
 async function cliEnv() {
   return { ...process.env, PATH: await augmentPathForProviderClis(process.env.PATH) };
@@ -41,8 +42,18 @@ async function isLoggedIn(id: ProviderId, binary: string) {
 /**
  * Installs the CLI when it's missing and starts its browser login when it isn't logged in. The login keeps
  * running in the background until the user clicks Allow; the setup screen sees it through its status checks.
+ * A second call while one is running (the screen reopened) joins it instead of installing or logging in twice.
  */
-export async function setUpProviderCli(id: ProviderId): Promise<void> {
+export function setUpProviderCli(id: ProviderId): Promise<void> {
+  let setup = setups.get(id);
+  if (!setup) {
+    setup = runSetup(id).finally(() => setups.delete(id));
+    setups.set(id, setup);
+  }
+  return setup;
+}
+
+async function runSetup(id: ProviderId): Promise<void> {
   let binary = await findBinary(id);
   if (!binary) {
     await execFileAsync("/bin/bash", ["-c", SETUP[id].installer], { env: await cliEnv(), timeout: INSTALL_TIMEOUT_MS });

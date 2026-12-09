@@ -130,14 +130,23 @@ export function useProviderUpdates() {
 /** While a Claude/Codex setup screen is open: install and log in for the user, and check until it's ready. */
 export function useProviderCliAutoSetup(providerId: ProviderId | null, ready: boolean) {
   const desktop = useDesktopBridge();
-  const { mutate: refresh } = useProviderRefresh();
+  const { refetch } = useProviderStatus();
   useEffect(() => {
     if (!providerId || ready) return;
+    let stopped = false;
+    let timer: number | undefined;
+    // The plain status check (no update check), the next one only after the last has finished.
+    const check = async () => {
+      await refetch();
+      if (!stopped) timer = window.setTimeout(() => void check(), 3000);
+    };
     // On failure the screen keeps its manual steps.
-    void desktop.engine.setUpProvider(providerId).catch(() => undefined).finally(() => refresh());
-    const timer = window.setInterval(() => refresh(), 3000);
-    return () => window.clearInterval(timer);
-  }, [desktop, providerId, ready, refresh]);
+    void desktop.engine.setUpProvider(providerId).catch(() => undefined).finally(() => void check());
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [desktop, providerId, ready, refetch]);
 }
 
 export function useProviderRefresh() {
