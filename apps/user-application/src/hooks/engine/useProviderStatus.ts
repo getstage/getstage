@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ProviderId,
@@ -125,6 +125,19 @@ export function useProviderUpdates() {
     isUpdating,
     updateAll,
   };
+}
+
+/** While a Claude/Codex setup screen is open: install and log in for the user, and check until it's ready. */
+export function useProviderCliAutoSetup(providerId: ProviderId | null, ready: boolean) {
+  const desktop = useDesktopBridge();
+  const { mutate: refresh } = useProviderRefresh();
+  useEffect(() => {
+    if (!providerId || ready) return;
+    // On failure the screen keeps its manual steps.
+    void desktop.engine.setUpProvider(providerId).catch(() => undefined).finally(() => refresh());
+    const timer = window.setInterval(() => refresh(), 3000);
+    return () => window.clearInterval(timer);
+  }, [desktop, providerId, ready, refresh]);
 }
 
 export function useProviderRefresh() {

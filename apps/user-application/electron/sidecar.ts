@@ -135,7 +135,7 @@ export class SidecarSupervisor {
     }
 
     const packagedBinary = getPackagedStageEngineBinaryPath();
-    const sidecarEnv = getSidecarEnv(port);
+    const sidecarEnv = await getSidecarEnv(port);
     let child: SidecarChildProcess;
 
     try {

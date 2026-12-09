@@ -6,7 +6,7 @@ import {
   useQuery as useConvexQuery,
 } from "convex/react";
 import type { PaperConnectionStatusResponse, ProviderId } from "@stage/data-ops/contracts";
-import { useProviderRefresh, useProviderStatus } from "@/hooks/engine/useProviderStatus";
+import { useProviderCliAutoSetup, useProviderRefresh, useProviderStatus } from "@/hooks/engine/useProviderStatus";
 import { useProviderPreferences } from "@/hooks/engine/useProviderPreferences";
 import { api } from "@/lib/convex";
 import {
@@ -35,6 +35,10 @@ export function useToolConnections() {
   const providerPreferences = useProviderPreferences();
   const [busyIntegrationId, setBusyIntegrationId] = useState<string | null>(null);
   const [setupDialogProviderId, setSetupDialogProviderId] = useState<ProviderId | null>(null);
+  useProviderCliAutoSetup(
+    setupDialogProviderId,
+    isProviderCliReady(providers.providerList.providers.find((entry) => entry.id === setupDialogProviderId)),
+  );
   const [figmaSetupOpen, setFigmaSetupOpen] = useState(false);
   const [paperSetupMessage, setPaperSetupMessage] = useState<string | null>(null);
   const [paperStatus, setPaperStatus] = useState<PaperConnectionStatusResponse | null>(null);

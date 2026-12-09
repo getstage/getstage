@@ -44,7 +44,7 @@ export function getSidecarPort() {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : ENGINE_DEFAULT_PORT;
 }
 
-export function getSidecarEnv(port: number): NodeJS.ProcessEnv {
+export async function getSidecarEnv(port: number): Promise<NodeJS.ProcessEnv> {
   const convexUrl =
     process.env.CONVEX_URL ??
     process.env.VITE_CONVEX_URL ??
@@ -58,7 +58,7 @@ export function getSidecarEnv(port: number): NodeJS.ProcessEnv {
 
   return {
     ...process.env,
-    PATH: augmentPathForProviderClis(process.env.PATH),
+    PATH: await augmentPathForProviderClis(process.env.PATH),
     STAGE_ENGINE_PORT: String(port),
     STAGE_TELEMETRY_ENABLED: telemetry ? "1" : "0",
     STAGE_TELEMETRY_CHANNEL: telemetry ?? "",

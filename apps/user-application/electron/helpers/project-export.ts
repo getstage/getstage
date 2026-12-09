@@ -54,7 +54,7 @@ const EXPORT_APP_MAC_NAMES: Record<ProjectExportProvider, readonly string[]> = {
 };
 
 async function resolveBinary(binary: string): Promise<string | null> {
-  const pathValue = augmentPathForProviderClis(process.env.PATH);
+  const pathValue = await augmentPathForProviderClis(process.env.PATH);
   try {
     const result = await execFileAsync("/usr/bin/which", [binary], {
       env: { ...process.env, PATH: pathValue },
@@ -331,7 +331,7 @@ async function launchProvider(
     );
   }
 
-  const pathValue = augmentPathForProviderClis(process.env.PATH);
+  const pathValue = await augmentPathForProviderClis(process.env.PATH);
   const label = EXPORT_APP_LABELS[provider];
   const binaryName = EXPORT_APP_BINARIES[provider];
   const binary = binaryName ? await resolveBinary(binaryName) : null;
