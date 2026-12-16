@@ -1,6 +1,8 @@
+import { v } from "convex/values";
 import { action, internalAction, internalMutation, internalQuery, query } from "./_generated/server";
 import * as handlers from "./lib/billing/handlers";
 import * as subscriptionMirror from "./lib/billing/handlers/subscriptionMirror";
+import { findOrCreateUserForEmailHandler } from "./lib/auth/handlers";
 export { getCurrentSubscriptionSnapshot } from "./lib/billing/handlers";
 
 export const syncSubscriptionMirror = internalMutation({
@@ -16,6 +18,11 @@ export const markSubscriptionMirrorCanceled = internalMutation({
 export const syncWhopMembership = internalMutation({
   args: subscriptionMirror.syncWhopMembershipArgs,
   handler: subscriptionMirror.syncWhopMembershipHandler,
+});
+
+export const findOrCreateUserForEmail = internalMutation({
+  args: { email: v.string() },
+  handler: findOrCreateUserForEmailHandler,
 });
 
 export const listWhopSubscriptions = internalQuery({

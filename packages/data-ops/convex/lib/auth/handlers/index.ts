@@ -444,20 +444,35 @@ export const authCallbacks = {
     }
 
     if (isNewUser && normalizedEmail) {
-      const fullName = (userData.name as string | undefined) ?? "";
-      const nameParts = fullName.split(" ");
-      await ctx.scheduler.runAfter(0, internal.integrations.resendAudience.syncContactToResend, {
-        email: normalizedEmail,
-        firstName: nameParts[0] || undefined,
-        lastName: nameParts.slice(1).join(" ") || undefined,
-      });
-      // Kick off the email drip engine (Flow A: welcome + download reminder).
-      await ctx.scheduler.runAfter(0, internal.emails.recordEmailEvent, {
-        userId,
-        type: "signed_up",
-      });
+      await welcomeNewUser(ctx, userId, normalizedEmail, (userData.name as string | undefined) ?? "");
     }
 
     return userId;
   },
 };
+
+async function welcomeNewUser(ctx: MutationCtx, userId: Id<"users">, email: string, fullName: string) {
+  const nameParts = fullName.split(" ");
+  await ctx.scheduler.runAfter(0, internal.integrations.resendAudience.syncContactToResend, {
+    email,
+    firstName: nameParts[0] || undefined,
+    lastName: nameParts.slice(1).join(" ") || undefined,
+  });
+  // Kick off the email drip engine (Flow A: welcome + download reminder).
+  await ctx.scheduler.runAfter(0, internal.emails.recordEmailEvent, { userId, type: "signed_up" });
+}
+
+/**
+ * The Stage account for an email, created when there is none yet (a buyer from Whop's store). Signing in with
+ * that email later opens this account: createOrUpdateUser links sign-ins to the existing user by email.
+ */
+export async function findOrCreateUserForEmailHandler(ctx: MutationCtx, args: { email: string }) {
+  const email = normalizeEmailAddress(args.email);
+  const existing = await getCanonicalUserByEmail(ctx, email);
+  if (existing) return existing._id;
+  const timestamp = now();
+  const data = applyUserDefaults({ data: { email, updatedAt: timestamp }, existingUser: null, normalizedEmail: email, profile: {}, timestamp });
+  const userId = await ctx.db.insert("users", data);
+  await welcomeNewUser(ctx, userId, email, (data.name as string | undefined) ?? "");
+  return userId;
+}

@@ -108,16 +108,38 @@ export async function applyWhopEvent(ctx: ActionCtx, event: WhopEvent, deliveryI
   const membershipId = membershipIdOf(event);
   if (!membershipId) return;
   const membership = await whop().memberships.retrieve({ id: membershipId });
-  await applyMembership(ctx, event, membership, deliveryId);
+  const userId = (membership.metadata?.userId as Id<"users"> | undefined) ?? (await linkStoreBuyer(ctx, membership));
+  if (userId) await applyMembership(ctx, event, membership, userId, deliveryId);
 }
 
-async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Whop.Membership, deliveryId: string) {
-  const userId = membership.metadata?.userId as Id<"users"> | undefined;
-  if (!userId) {
-    console.error("Whop webhook: membership without a Stage userId", { type: event.type, membershipId: membership.id });
-    return;
+/**
+ * A purchase from Whop's store carries no Stage user: give the buyer's email its Stage account (created when
+ * needed; signing in with that email opens it) and tag the membership, so later events carry the user.
+ */
+async function linkStoreBuyer(ctx: ActionCtx, membership: Whop.Membership) {
+  if (configForPriceId(membership.variant_id)?.kind !== "subscription") return undefined;
+  const email = (await latestPayment(membership.id))?.customer_email;
+  if (!email) {
+    console.error("Whop webhook: store purchase without a buyer email", { membershipId: membership.id });
+    return undefined;
   }
+  const userId: Id<"users"> = await ctx.runMutation(internal.billing.findOrCreateUserForEmail, { email });
+  await whop().memberships.update({ id: membership.id, metadata: { ...membership.metadata, userId } });
+  return userId;
+}
 
+async function latestPayment(membershipId: string) {
+  const page = await whop().payments.list({ membership_id: membershipId, order: "created_at", direction: "desc", first: 1 });
+  return page.data[0];
+}
+
+async function applyMembership(
+  ctx: ActionCtx,
+  event: WhopEvent,
+  membership: Whop.Membership,
+  userId: Id<"users">,
+  deliveryId: string,
+) {
   const trialing = membership.status === "trialing";
   const sync: WhopSyncResult = await ctx.runMutation(internal.billing.syncWhopMembership, {
     userId,
@@ -143,8 +165,10 @@ async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Who
   }
 
   if (!ACTIVE_STATUSES.has(membership.status)) {
-    // The credits belong to the plan that's running now: an old membership ending (after a re-subscribe) leaves them.
-    if (sync === "onlyPlan") {
+    // past_due can trail the retried charge that settled it, so the latest charge decides; revoking then would
+    // undo that charge's month. The credits also stay with another running plan (an old membership ending).
+    const settled = membership.status === "past_due" && (await latestPayment(membership.id))?.status === "paid";
+    if (sync === "onlyPlan" && !settled) {
       await ctx.runMutation(internal.credits.revokeCreditsForOwner, { ownerUserId: userId, idempotencyKey: `whop:${deliveryId}` });
     }
     return;
