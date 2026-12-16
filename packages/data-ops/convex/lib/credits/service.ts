@@ -315,14 +315,21 @@ export async function getCreditSummaryForOwner(
     .withIndex("by_wallet", (q) => q.eq("walletId", wallet._id))
     .collect();
 
+  let periodGrantReason: LedgerReason | undefined;
   for (const row of ledger) {
     if (row.reason === "usage" && row.createdAt >= periodStart) {
       usedByKind[row.kind] += -row.delta;
     }
+    if ((row.reason === "monthly_grant" || row.reason === "trial_grant") && row.createdAt >= periodStart) {
+      periodGrantReason = row.reason;
+    }
   }
 
+  // A period that started with the trial grant keeps the trial pool until it ends, also once the
+  // trial is cancelled (the subscription then reads "cancelling", not "trialing").
+  const allowance = periodGrantReason === "trial_grant" ? Math.min(monthlyAllowance, TRIAL_CREDIT_CAP) : monthlyAllowance;
   const total = walletTotal(wallet);
-  const granted = monthlyAllowance + wallet.topupBalance;
+  const granted = allowance + wallet.topupBalance;
   const usedTotal = Math.max(0, granted - total);
 
   return {

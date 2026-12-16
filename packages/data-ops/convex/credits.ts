@@ -13,21 +13,12 @@ import {
   revokeCredits,
   reverseCredits,
 } from "./lib/credits/service";
-import { TRIAL_CREDIT_CAP, monthlyCreditsForTier, type Tier } from "./lib/credits/priceConfig";
+import { monthlyCreditsForTier, type Tier } from "./lib/credits/priceConfig";
 
-// Monthly credit pool for the card: the trial cap while trialing, otherwise the
-// tier's monthly allotment. Free / no subscription → 0 (card shows an empty pool).
-function monthlyAllowanceForSubscription(subscription: {
-  status: string;
-  plan: Tier | null;
-} | null): number {
-  if (!subscription) {
-    return 0;
-  }
-  if (subscription.status === "trialing") {
-    return TRIAL_CREDIT_CAP;
-  }
-  return subscription.plan ? monthlyCreditsForTier(subscription.plan) : 0;
+// Monthly credit pool for the card: the tier's monthly allotment (the summary caps a trial period
+// to the trial pool). Free / no subscription → 0 (card shows an empty pool).
+function monthlyAllowanceForSubscription(subscription: { plan: Tier | null } | null): number {
+  return subscription?.plan ? monthlyCreditsForTier(subscription.plan) : 0;
 }
 
 // Credit balance for the active space (own or team workspace). Loading is undefined
