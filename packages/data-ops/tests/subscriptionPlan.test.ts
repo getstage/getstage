@@ -51,9 +51,23 @@ test("a Whop membership gives its plan, and loses it once canceled", async () =>
   const membership = (whopStatus: string) =>
     ({ userId, membershipId: "mem_1", planId: WHOP_SOLO, whopStatus, currentPeriodEndMs: 1, cancelAtPeriodEnd: false });
 
-  await t.mutation(syncWhop, membership("trialing"));
+  expect(await t.mutation(syncWhop, membership("trialing"))).toBe(false);
   expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("start");
 
-  await t.mutation(syncWhop, membership("canceled"));
+  expect(await t.mutation(syncWhop, membership("canceled"))).toBe(false);
   expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("free");
+});
+
+test("an old Whop membership ending says the user's new membership still gives a plan", async () => {
+  const syncWhop = makeFunctionReference<"mutation">("billing:syncWhopMembership");
+  const t = convexTest(schema, modules);
+  const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Owner", plan: "free" }));
+  const membership = (membershipId: string, whopStatus: string) =>
+    ({ userId, membershipId, planId: WHOP_SOLO, whopStatus, currentPeriodEndMs: 1, cancelAtPeriodEnd: false });
+
+  await t.mutation(syncWhop, membership("mem_old", "active"));
+  await t.mutation(syncWhop, membership("mem_new", "active"));
+  // The webhook keeps the credits when this is true.
+  expect(await t.mutation(syncWhop, membership("mem_old", "canceled"))).toBe(true);
+  expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("start");
 });

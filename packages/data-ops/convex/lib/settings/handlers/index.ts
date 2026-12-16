@@ -281,10 +281,11 @@ export async function deleteAccountHandler(ctx: ActionCtx, args: { confirmation:
     }
   }
 
-  const subscription = await getCurrentSubscriptionSnapshot(ctx, viewer.userIdString);
-  if (subscription?.provider === "whop") {
+  const whopMemberships = await ctx.runQuery(internal.billing.listWhopSubscriptions, { userId: viewer.userId });
+  for (const membership of whopMemberships) {
+    if (!membership.externalSubscriptionId || membership.status === "canceled" || membership.status === "expired") continue;
     try {
-      await cancelWhopMembership(subscription.whopMembershipId);
+      await cancelWhopMembership(membership.externalSubscriptionId);
     } catch (error) {
       // Best-effort, as with Stripe above: billing must not block account deletion.
       console.error("deleteAccount: failed to cancel Whop membership", error);

@@ -26,3 +26,15 @@ test("a paid period counts against the plan's monthly credits", async () => {
   });
   expect(summary).toMatchObject({ total: SOLO_MONTHLY_CREDITS, granted: SOLO_MONTHLY_CREDITS, usedTotal: 0 });
 });
+
+test("a trial the one-off cap moved past its grant still counts against the trial pool", async () => {
+  const t = convexTest(schema, modules);
+  const summary = await t.run(async (ctx) => {
+    const ownerUserId = await ctx.db.insert("users", { name: "Owner", plan: "start" });
+    await grantCredits(ctx, { ownerUserId, credits: 150, reason: "trial_grant" });
+    const wallet = await ctx.db.query("creditWallets").withIndex("by_owner", (q) => q.eq("ownerUserId", ownerUserId)).unique();
+    await ctx.db.patch(wallet!._id, { lastGrantedAt: Date.now() + 1 });
+    return getCreditSummaryForOwner(ctx, ownerUserId, SOLO_MONTHLY_CREDITS);
+  });
+  expect(summary).toMatchObject({ total: 150, granted: 150, usedTotal: 0 });
+});

@@ -273,7 +273,10 @@ export const syncWhopMembershipArgs = {
   trialStartedAtMs: v.optional(v.number()),
 };
 
-/** Mirrors a Whop membership into the user's subscription row, the same way Stripe subscriptions are mirrored. */
+/**
+ * Mirrors a Whop membership into the user's subscription row, the same way Stripe subscriptions are mirrored.
+ * Returns whether another subscription of the user still gives a plan.
+ */
 export async function syncWhopMembershipHandler(
   ctx: MutationCtx,
   args: {
@@ -289,15 +292,16 @@ export async function syncWhopMembershipHandler(
   },
 ) {
   const config = configForPriceId(args.planId);
-  const match = (await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect())
-    .find((row) => row.externalSubscriptionId === args.membershipId);
+  const rows = await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
+  const match = rows.find((row) => row.externalSubscriptionId === args.membershipId);
+  const otherPlanLive = rows.some((row) => row !== match && PLAN_STATUSES.has(row.status as AppSubscriptionStatus));
   const status = mapSubscriptionStatus(args.whopStatus, args.cancelAtPeriodEnd);
   if (config?.kind !== "subscription") {
     console.error("syncWhopMembership: unknown Whop plan", { membershipId: args.membershipId, planId: args.planId });
     // Keep the row's plan current, so the old (known) plan can't keep counting.
     if (match) await ctx.db.patch(match._id, { externalPriceId: args.planId, status, updatedAt: now() });
     await syncUserPlan(ctx, args.userId);
-    return;
+    return otherPlanLive;
   }
 
   const cancelReason = resolveCancelReason(status, args.cancelAtPeriodEnd, args.cancelReason);
@@ -322,6 +326,7 @@ export async function syncWhopMembershipHandler(
   if (match) await ctx.db.replace(match._id, row);
   else await ctx.db.insert("subscriptions", row);
   await syncUserPlan(ctx, args.userId);
+  return otherPlanLive;
 }
 
 export const listWhopSubscriptionsArgs = { userId: v.id("users") };

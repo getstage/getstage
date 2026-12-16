@@ -44,6 +44,28 @@ export async function cancelWhopMembership(membershipId: string) {
   await whop().memberships.cancel({ id: membershipId, cancel_at_period_end: false });
 }
 
+// The "Share on X" reward: $29 off one Solo monthly payment, usable once. Returns the promo code id.
+export async function createWhopRewardCode(code: string, expiresAt: Date) {
+  const promo = await whop().promoCodes.create({
+    account_id: requireEnv("WHOP_ACCOUNT_ID"),
+    code,
+    promo_type: "flat_amount",
+    amount_off: 29,
+    base_currency: "usd",
+    promo_duration_months: 1,
+    variant_ids: [whopPlanIdForTier("start", "monthly")],
+    stock: 1,
+    one_per_customer: true,
+    new_users_only: false,
+    expires_at: expiresAt.toISOString(),
+  });
+  return promo.id;
+}
+
+export async function deactivateWhopPromoCode(id: string) {
+  await whop().promoCodes.deactivate({ id });
+}
+
 type WhopEvent = {
   type: string;
   data: { id: string; membership_id?: string | null; membership?: { id: string } | null };
@@ -90,7 +112,7 @@ async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Who
   }
 
   const trialing = membership.status === "trialing";
-  await ctx.runMutation(internal.billing.syncWhopMembership, {
+  const otherPlanLive: boolean = await ctx.runMutation(internal.billing.syncWhopMembership, {
     userId,
     membershipId: membership.id,
     whopUserId: membership.user_id ?? undefined,
@@ -103,7 +125,10 @@ async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Who
   });
 
   if (!ACTIVE_STATUSES.has(membership.status)) {
-    await ctx.runMutation(internal.credits.revokeCreditsForOwner, { ownerUserId: userId, idempotencyKey: `whop:${deliveryId}` });
+    // The credits belong to the plan that's running now: an old membership ending (after a re-subscribe) leaves them.
+    if (!otherPlanLive) {
+      await ctx.runMutation(internal.credits.revokeCreditsForOwner, { ownerUserId: userId, idempotencyKey: `whop:${deliveryId}` });
+    }
     return;
   }
 

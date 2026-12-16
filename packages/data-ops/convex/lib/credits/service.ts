@@ -320,7 +320,8 @@ export async function getCreditSummaryForOwner(
     if (row.reason === "usage" && row.createdAt >= periodStart) {
       usedByKind[row.kind] += -row.delta;
     }
-    if ((row.reason === "monthly_grant" || row.reason === "trial_grant") && row.createdAt >= periodStart) {
+    // The latest grant of either kind, also before periodStart: the one-off trial cap moved that with an adjustment.
+    if (row.reason === "monthly_grant" || row.reason === "trial_grant") {
       periodGrantReason = row.reason;
     }
   }

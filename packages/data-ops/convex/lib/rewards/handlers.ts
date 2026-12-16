@@ -1,16 +1,13 @@
-import Stripe from "stripe";
 import { v } from "convex/values";
 import type { Id } from "../../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../../_generated/server";
 import { internal } from "../../_generated/api";
 import { getAuthUser, requireAuthUser } from "../../_helpers";
-import { requireEnv } from "../../helpers/env";
 import { now } from "../../helpers/time";
-import { resolveCustomerId, type ViewerContext } from "../billing/handlers";
+import { createWhopRewardCode, deactivateWhopPromoCode } from "../billing/handlers/whop";
 
-// "Share on X, get a month free" (rules from Adrien's x_share_code.py): the Stripe
-// coupon in STRIPE_REWARD_COUPON_ID ($29 off once, Solo), one single-use code per
-// verified post, valid 30 days, locked to the user's Stripe customer.
+// "Share on X, get a month free" (rules from Adrien's x_share_code.py): a Whop promo code
+// ($29 off Solo monthly, once), one single-use code per verified post, valid 30 days.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/1/I lookalikes
 const CODE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // A reservation without a code older than this belongs to a failed attempt.
@@ -130,26 +127,14 @@ export async function claimXShareRewardHandler(
       await ctx.runMutation(internal.rewards.releaseClaim, { claimId });
       return { status: verdict };
     }
-    const viewer = (await ctx.runQuery(internal.onboarding.getViewerContext, {})) as ViewerContext;
-    const sdk = new Stripe(requireEnv("STRIPE_SECRET_KEY"));
-    const promotionCode = await sdk.promotionCodes.create({
-      promotion: { type: "coupon", coupon: requireEnv("STRIPE_REWARD_COUPON_ID") },
-      code: newCode(),
-      max_redemptions: 1,
-      expires_at: Math.floor((now() + CODE_TTL_MS) / 1000),
-      customer: await resolveCustomerId(ctx, sdk, viewer),
-      metadata: { x_post: postUrl.trim(), userId: viewer.userIdString },
-    });
-    const saved: boolean = await ctx.runMutation(internal.rewards.completeClaim, {
-      claimId,
-      code: promotionCode.code,
-      promotionCodeId: promotionCode.id,
-    });
+    const code = newCode();
+    const promotionCodeId = await createWhopRewardCode(code, new Date(now() + CODE_TTL_MS));
+    const saved: boolean = await ctx.runMutation(internal.rewards.completeClaim, { claimId, code, promotionCodeId });
     if (!saved) {
-      await sdk.promotionCodes.update(promotionCode.id, { active: false });
+      await deactivateWhopPromoCode(promotionCodeId);
       return { status: "unavailable" };
     }
-    return { status: "approved", code: promotionCode.code };
+    return { status: "approved", code };
   } catch (error) {
     await ctx.runMutation(internal.rewards.releaseClaim, { claimId });
     throw error;
