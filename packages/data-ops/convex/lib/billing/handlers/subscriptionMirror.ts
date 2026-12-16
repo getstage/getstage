@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Id } from "../../../_generated/dataModel";
-import type { MutationCtx } from "../../../_generated/server";
+import type { MutationCtx, QueryCtx } from "../../../_generated/server";
 import { now } from "../../../helpers/time";
 import {
   type BillingCycle,
@@ -206,8 +206,14 @@ export async function syncSubscriptionMirrorHandler(
   await syncUserPlan(ctx, args.userId);
 }
 
+// A Stripe row's price, or a Whop row's plan.
+function priceIdOf(row: { stripePriceId?: string; externalPriceId?: string }) {
+  return row.stripePriceId ?? row.externalPriceId;
+}
+
 // Statuses that still give the user their plan (cancelling = cancelled at period end, still paid up).
 const PLAN_STATUSES = new Set<AppSubscriptionStatus>(["active", "trialing", "cancelling", "past_due"]);
+const CREDIT_STATUSES = new Set<AppSubscriptionStatus>(["active", "trialing", "cancelling"]);
 
 /**
  * The user's plan comes from their live subscriptions with a recognised price only (the same rule as
@@ -219,9 +225,9 @@ async function syncUserPlan(ctx: MutationCtx, userId: Id<"users">) {
   if (!user) return;
   const rows = await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", userId)).collect();
   const live = rows
-    .filter((row) => PLAN_STATUSES.has(row.status as AppSubscriptionStatus) && tierForPriceId(row.stripePriceId))
+    .filter((row) => PLAN_STATUSES.has(row.status as AppSubscriptionStatus) && tierForPriceId(priceIdOf(row)))
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  const plan = (live && tierForPriceId(live.stripePriceId)) ?? "free";
+  const plan = (live && tierForPriceId(priceIdOf(live))) ?? "free";
   if (user.plan !== plan) await ctx.db.patch(userId, { plan, updatedAt: now() });
 }
 
@@ -254,4 +260,85 @@ export async function markSubscriptionMirrorCanceledHandler(
     updatedAt: timestamp,
   });
   await syncUserPlan(ctx, args.userId);
+}
+
+export const syncWhopMembershipArgs = {
+  userId: v.id("users"),
+  membershipId: v.string(),
+  whopUserId: v.optional(v.string()),
+  planId: v.string(),
+  whopStatus: v.string(),
+  currentPeriodEndMs: v.number(),
+  cancelAtPeriodEnd: v.boolean(),
+  cancelReason: v.optional(v.string()),
+  trialStartedAtMs: v.optional(v.number()),
+};
+
+/** Whether the user's credits hang on this membership alone, or another running plan of theirs keeps them. */
+export type WhopSyncResult = "userGone" | "onlyPlan" | "otherPlanLive";
+
+/** Mirrors a Whop membership into the user's subscription row, the same way Stripe subscriptions are mirrored. */
+export async function syncWhopMembershipHandler(
+  ctx: MutationCtx,
+  args: {
+    userId: Id<"users">;
+    membershipId: string;
+    whopUserId?: string;
+    planId: string;
+    whopStatus: string;
+    currentPeriodEndMs: number;
+    cancelAtPeriodEnd: boolean;
+    cancelReason?: string;
+    trialStartedAtMs?: number;
+  },
+): Promise<WhopSyncResult> {
+  if (!(await ctx.db.get(args.userId))) return "userGone";
+  const config = configForPriceId(args.planId);
+  const rows = await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
+  const match = rows.find((row) => row.externalSubscriptionId === args.membershipId);
+  // Only another known plan that may use credits (not past_due) keeps them.
+  const result: WhopSyncResult = rows.some(
+    (row) => row !== match && CREDIT_STATUSES.has(row.status as AppSubscriptionStatus) && tierForPriceId(priceIdOf(row)),
+  )
+    ? "otherPlanLive"
+    : "onlyPlan";
+  const status = mapSubscriptionStatus(args.whopStatus, args.cancelAtPeriodEnd);
+  if (config?.kind !== "subscription") {
+    console.error("syncWhopMembership: unknown Whop plan", { membershipId: args.membershipId, planId: args.planId });
+    // Keep the row's plan current, so the old (known) plan can't keep counting.
+    if (match) await ctx.db.patch(match._id, { externalPriceId: args.planId, status, updatedAt: now() });
+    await syncUserPlan(ctx, args.userId);
+    return result;
+  }
+
+  const cancelReason = resolveCancelReason(status, args.cancelAtPeriodEnd, args.cancelReason);
+  const trialStartedAt = args.trialStartedAtMs ?? match?.trialStartedAt;
+  const timestamp = now();
+  const row = {
+    userId: args.userId,
+    provider: "whop" as const,
+    plan: config.tier,
+    status,
+    billingCycle: config.billingCycle,
+    currentPeriodEnd: args.currentPeriodEndMs,
+    cancelAtPeriodEnd: args.cancelAtPeriodEnd,
+    externalSubscriptionId: args.membershipId,
+    externalPriceId: args.planId,
+    ...(args.whopUserId ? { externalCustomerId: args.whopUserId } : {}),
+    ...(trialStartedAt !== undefined ? { trialStartedAt } : {}),
+    ...(cancelReason ? { cancelReason } : {}),
+    createdAt: match?.createdAt ?? timestamp,
+    updatedAt: timestamp,
+  };
+  if (match) await ctx.db.replace(match._id, row);
+  else await ctx.db.insert("subscriptions", row);
+  await syncUserPlan(ctx, args.userId);
+  return result;
+}
+
+export const listWhopSubscriptionsArgs = { userId: v.id("users") };
+
+export async function listWhopSubscriptionsHandler(ctx: QueryCtx, args: { userId: Id<"users"> }) {
+  const rows = await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
+  return rows.filter((row) => row.provider === "whop");
 }

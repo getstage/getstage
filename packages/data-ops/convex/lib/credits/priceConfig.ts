@@ -1,6 +1,6 @@
 import { getEnv } from "../../helpers/env";
 
-// Single source of truth mapping a Stripe priceId to its Stage billing config.
+// Single source of truth mapping a Stripe price or Whop plan id to its Stage billing config.
 // Built from env vars so deploy-time price IDs never require code changes.
 // Locked numbers live here, not scattered across handlers.
 
@@ -59,6 +59,13 @@ export function planPriceEnv(tier: Tier, billingCycle: BillingCycle) {
   return `STRIPE_${PLAN_ENV_NAME[tier]}_${billingCycle.toUpperCase()}_PRICE_ID`;
 }
 
+// New subscriptions sell through Whop: one plan per billing cycle, e.g. WHOP_STUDIO_MONTHLY_PLAN_ID.
+const WHOP_PLAN_ENV_NAME: Record<Tier, string> = { start: "SOLO", pro: "STUDIO", team: "AGENCY" };
+
+export function whopPlanEnv(tier: Tier, billingCycle: BillingCycle) {
+  return `WHOP_${WHOP_PLAN_ENV_NAME[tier]}_${billingCycle.toUpperCase()}_PLAN_ID`;
+}
+
 // Older prices that existing subscribers still pay, listed explicitly under the plan they
 // belong to (comma-separated), e.g. STRIPE_SOLO_MONTHLY_OLD_PRICE_IDS. Never used for checkout.
 export function oldPriceIdsEnv(tier: Tier, billingCycle: BillingCycle) {
@@ -101,11 +108,9 @@ function configuredPrices(): PriceEntry[] {
     BILLING_CYCLES.flatMap((billingCycle) => {
       const config = subscriptionConfig(tier, billingCycle);
       const current = planPriceEnv(tier, billingCycle);
-      const old = oldPriceIdsEnv(tier, billingCycle);
-      return [
-        ...listedPriceIds(current).map((priceId) => ({ priceId, config, source: current })),
-        ...listedPriceIds(old).map((priceId) => ({ priceId, config, source: old })),
-      ];
+      return [current, oldPriceIdsEnv(tier, billingCycle), whopPlanEnv(tier, billingCycle)].flatMap((source) =>
+        listedPriceIds(source).map((priceId) => ({ priceId, config, source })),
+      );
     }),
   );
   const topups = (["small", "medium", "large"] as const).flatMap((size) =>
@@ -128,7 +133,7 @@ function buildMap(): Map<string, PriceConfig> {
     const existing = map.get(priceId);
     if (existing && !samePlan(existing, config)) {
       conflicts.add(priceId);
-      console.error(`Stripe price ${priceId} is set in both ${sources.get(priceId)} and ${source}; treating it as unknown.`);
+      console.error(`Price ${priceId} is set in both ${sources.get(priceId)} and ${source}; treating it as unknown.`);
     }
     if (!existing) {
       map.set(priceId, config);
@@ -166,14 +171,22 @@ export function includedSeatsForTier(tier: Tier): number {
   return TIER_INCLUDED_SEATS[tier];
 }
 
-// The one price checkout uses for a plan + cycle. Throws when it is not configured.
-export function priceIdForTier(tier: Tier, billingCycle: BillingCycle): string {
-  const env = planPriceEnv(tier, billingCycle);
-  const priceId = getEnv(env)?.trim();
-  if (!priceId) {
+function configuredId(env: string, tier: Tier, billingCycle: BillingCycle): string {
+  const id = getEnv(env)?.trim();
+  if (!id) {
     throw new Error(`${PLAN_LABEL[tier]} ${billingCycle} checkout is not configured (${env}).`);
   }
-  return priceId;
+  return id;
+}
+
+// The one Stripe price a Stripe subscriber's plan change uses for a plan + cycle. Throws when it is not configured.
+export function priceIdForTier(tier: Tier, billingCycle: BillingCycle): string {
+  return configuredId(planPriceEnv(tier, billingCycle), tier, billingCycle);
+}
+
+// The Whop plan a new subscription checkout uses for a plan + cycle. Throws when it is not configured.
+export function whopPlanIdForTier(tier: Tier, billingCycle: BillingCycle): string {
+  return configuredId(whopPlanEnv(tier, billingCycle), tier, billingCycle);
 }
 
 export function billingCycleForPriceId(priceId: string | null | undefined): BillingCycle {

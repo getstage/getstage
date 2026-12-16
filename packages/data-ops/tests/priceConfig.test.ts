@@ -40,6 +40,19 @@ describe("checkout price", () => {
   });
 });
 
+describe("Whop plan", () => {
+  test("checkout uses the plan's Whop plan, which maps back to the same plan", async () => {
+    const { whopPlanIdForTier, configForPriceId } = await loadWith({ WHOP_STUDIO_YEARLY_PLAN_ID: "plan_studio_yearly" });
+    expect(whopPlanIdForTier("pro", "yearly")).toBe("plan_studio_yearly");
+    expect(configForPriceId("plan_studio_yearly")).toMatchObject({ tier: "pro", billingCycle: "yearly", kind: "subscription" });
+  });
+
+  test("fails when the Whop plan is missing", async () => {
+    const { whopPlanIdForTier } = await loadWith(CURRENT);
+    expect(() => whopPlanIdForTier("start", "monthly")).toThrow("Solo monthly checkout is not configured (WHOP_SOLO_MONTHLY_PLAN_ID).");
+  });
+});
+
 describe("price to plan", () => {
   test("current prices map to their plan", async () => {
     const { tierForPriceId } = await loadWith(CURRENT);

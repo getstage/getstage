@@ -7,6 +7,7 @@ import { deleteAccountDataForUser } from "../../../domain/accountCleanup";
 import { resolveWorkspaceContext } from "../../../domain/collaborators/service";
 import { now } from "../../../helpers/time";
 import { getCurrentSubscriptionSnapshot } from "../../billing/handlers";
+import { cancelWhopMembership } from "../../billing/handlers/whop";
 import { attachTrackedR2Asset, deleteOldR2Asset, resolveAssetUrl } from "../../../r2";
 import { ensurePortalConfig, pruneOrphanClientsForUser, requireAuthUser } from "../../../_helpers";
 import { assertImportedSkillHubItems, importedSkillHubItemValidator } from "../githubImport";
@@ -105,9 +106,9 @@ export async function getOverviewHandler(ctx: QueryCtx) {
           cancelAtPeriodEnd: ownSubscription.cancelAtPeriodEnd ?? false,
           paymentMethodBrand: ownSubscription.paymentMethodBrand ?? null,
           paymentMethodLast4: ownSubscription.paymentMethodLast4 ?? null,
-          stripeCustomerId: ownSubscription.stripeCustomerId ?? null,
-          stripeSubscriptionId: ownSubscription.stripeSubscriptionId ?? null,
-          stripePriceId: ownSubscription.stripePriceId ?? null,
+          stripeCustomerId: ownSubscription.provider === "stripe" ? ownSubscription.stripeCustomerId : null,
+          stripeSubscriptionId: ownSubscription.provider === "stripe" ? ownSubscription.stripeSubscriptionId : null,
+          stripePriceId: ownSubscription.provider === "stripe" ? ownSubscription.stripePriceId : null,
         }
       : null,
     paymentConnection: paymentConnection
@@ -277,6 +278,17 @@ export async function deleteAccountHandler(ctx: ActionCtx, args: { confirmation:
         // deletion. Local billing state is torn down by deleteAccountData below.
         console.error("deleteAccount: failed to cancel Stripe subscription", error);
       }
+    }
+  }
+
+  const whopMemberships = await ctx.runQuery(internal.billing.listWhopSubscriptions, { userId: viewer.userId });
+  for (const membership of whopMemberships) {
+    if (!membership.externalSubscriptionId || membership.status === "canceled" || membership.status === "expired") continue;
+    try {
+      await cancelWhopMembership(membership.externalSubscriptionId);
+    } catch (error) {
+      // Best-effort, as with Stripe above: billing must not block account deletion.
+      console.error("deleteAccount: failed to cancel Whop membership", error);
     }
   }
 
