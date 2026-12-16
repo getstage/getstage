@@ -8,6 +8,7 @@ import { apiApp } from "./api";
 import { connectCallback, connectWebhook } from "./integrations/stripeConnect";
 import { detailsConnectCallback, figmaConnectCallback, mobbinConnectCallback, notionConnectCallback, referoConnectCallback } from "./integrations/contentPlatforms";
 import { creditWebhookEvents } from "./lib/billing/handlers/webhooks";
+import { whopWebhook } from "./lib/billing/handlers/whop";
 import { resend } from "./lib/emails/client";
 import { unsubscribeHandler } from "./lib/emails/unsubscribe";
 import { exchangeConnectCode } from "./developer/mcpConnect";
@@ -19,6 +20,11 @@ auth.addHttpRoutes(http);
 registerRoutes(http, (components as { stripe: StripeComponent }).stripe, {
   webhookPath: "/stripe/webhook",
   events: { ...creditWebhookEvents },
+});
+http.route({
+  path: "/whop/webhook",
+  method: "POST",
+  handler: whopWebhook,
 });
 http.route({
   path: "/stripe/connect/callback",

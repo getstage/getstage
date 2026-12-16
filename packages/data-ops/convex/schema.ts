@@ -24,6 +24,7 @@ const plan = v.union(
 
 const billingProvider = v.union(
   v.literal("stripe"),
+  v.literal("whop"),
   v.literal("polar"),
   v.literal("creem"),
   v.literal("unknown"),
@@ -726,6 +727,8 @@ export default defineSchema({
     stripePriceId: v.optional(v.string()),
     externalCustomerId: v.optional(v.string()),
     externalSubscriptionId: v.optional(v.string()),
+    // Whop: the plan (plan_…) the membership (externalSubscriptionId, mem_…) is on.
+    externalPriceId: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index("by_user", ["userId"]),

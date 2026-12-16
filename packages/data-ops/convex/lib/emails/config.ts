@@ -20,10 +20,9 @@ export interface EmailStep {
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * 60 * 1000;
 
-// Keep in sync with lib/billing/handlers/index.ts TRIAL_DAYS. Email 5 fires
+// Keep in sync with the Whop plans' 14-day trial. Email 5 fires
 // one day before the trial ends, so its delay is (TRIAL_DAYS - 1) days from
-// trial_started. Duplicated here to avoid pulling the Stripe-heavy billing
-// handlers module into mutation-side bundles.
+// trial_started. Kept here so mutation-side bundles don't pull in the billing handlers.
 export const TRIAL_DAYS = 14;
 
 // Canonical asset URLs. Templates default to these, so we only pass overrides

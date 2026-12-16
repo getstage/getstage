@@ -13,6 +13,16 @@ export const markSubscriptionMirrorCanceled = internalMutation({
   handler: subscriptionMirror.markSubscriptionMirrorCanceledHandler,
 });
 
+export const syncWhopMembership = internalMutation({
+  args: subscriptionMirror.syncWhopMembershipArgs,
+  handler: subscriptionMirror.syncWhopMembershipHandler,
+});
+
+export const listWhopSubscriptions = internalQuery({
+  args: subscriptionMirror.listWhopSubscriptionsArgs,
+  handler: subscriptionMirror.listWhopSubscriptionsHandler,
+});
+
 export const backfillSubscriptionMirrors = internalAction({
   args: {},
   handler: handlers.backfillSubscriptionMirrorsHandler,

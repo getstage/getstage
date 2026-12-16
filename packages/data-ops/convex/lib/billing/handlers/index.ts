@@ -12,9 +12,11 @@ import {
   type Tier,
   billingCycleForPriceId,
   configForPriceId,
+  includedSeatsForTier,
   priceIdForTier,
   tierForPriceId,
 } from "../../credits/priceConfig";
+import { createWhopCheckout, whopManageUrl } from "./whop";
 import {
   cancelReasonFromStripeSubscription,
   trialStartedAtMsFromStripe,
@@ -22,10 +24,6 @@ import {
 
 const stripeComponent = (components as { stripe: StripeComponent }).stripe;
 const stripe = new StripeSubscriptions(stripeComponent, {});
-
-// Trial length in days. Locked: 14 days, all paid tiers. Card is required at
-// checkout by Stripe's default (we do NOT set payment_method_collection).
-export const TRIAL_DAYS = 14;
 
 // Statuses that count as "an active subscription exists" for portal access and
 // the first-payment email. Credit revocation on past_due/unpaid is handled
@@ -61,20 +59,27 @@ type StripeSubscriptionSummary = {
   metadata?: Record<string, unknown> | null;
 };
 
-type SubscriptionSnapshot = {
+type SnapshotBase = {
   plan: Tier | null;
-  provider: "stripe";
   status: string;
   billingCycle: BillingCycle;
   currentPeriodEnd: number;
   cancelAtPeriodEnd: boolean;
   paymentMethodBrand: null;
   paymentMethodLast4: null;
+  seats: number;
+};
+
+type StripeSnapshot = SnapshotBase & {
+  provider: "stripe";
   stripeCustomerId: string;
   stripeSubscriptionId: string;
   stripePriceId: string;
-  seats: number;
-} | null;
+};
+
+type WhopSnapshot = SnapshotBase & { provider: "whop"; whopMembershipId: string };
+
+type SubscriptionSnapshot = StripeSnapshot | WhopSnapshot | null;
 
 type CheckoutSessionResponse = {
   sessionId: string;
@@ -154,7 +159,7 @@ async function loadSubscriptionByUserId(
   }
 
   if (!preferred || !plan) {
-    return null;
+    return loadWhopSubscription(ctx, userId);
   }
 
   return {
@@ -170,6 +175,30 @@ async function loadSubscriptionByUserId(
     stripeSubscriptionId: preferred.stripeSubscriptionId,
     stripePriceId: preferred.priceId,
     seats: resolveSeats(preferred),
+  };
+}
+
+// Statuses of a mirrored Whop membership that still give the plan (cancelling = cancelled at period end, still paid up).
+const WHOP_PLAN_STATUSES = new Set(["active", "trialing", "cancelling", "past_due"]);
+
+async function loadWhopSubscription(ctx: Pick<ActionCtx, "runQuery">, userId: string): Promise<SubscriptionSnapshot> {
+  const rows = await ctx.runQuery(internal.billing.listWhopSubscriptions, { userId: userId as Id<"users"> });
+  const row = rows
+    .filter((entry) => WHOP_PLAN_STATUSES.has(entry.status) && configForPriceId(entry.externalPriceId)?.kind === "subscription")
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const config = configForPriceId(row?.externalPriceId);
+  if (!row?.externalSubscriptionId || !config) return null;
+  return {
+    plan: config.tier,
+    provider: "whop",
+    status: row.status,
+    billingCycle: config.billingCycle,
+    currentPeriodEnd: row.currentPeriodEnd,
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd ?? false,
+    paymentMethodBrand: null,
+    paymentMethodLast4: null,
+    whopMembershipId: row.externalSubscriptionId,
+    seats: config.includedSeats,
   };
 }
 
@@ -283,7 +312,7 @@ export async function resolveCustomerId(ctx: ActionCtx, sdk: Stripe, viewer: Vie
 // The upgrade invoice's invoice.paid resets credits to the new tier.
 async function createPlanChangeSession(
   sdk: Stripe,
-  subscription: NonNullable<SubscriptionSnapshot>,
+  subscription: StripeSnapshot,
   priceId: string,
   returnUrl: string,
 ): Promise<CheckoutSessionResponse> {
@@ -331,8 +360,6 @@ export async function createCheckoutSessionHandler(
   const urls = getBillingUrls(args.platform, args.platform === "desktop" ? undefined : args.returnPath);
   const sdk = new Stripe(requireEnv("STRIPE_SECRET_KEY"));
 
-  const customerId = await resolveCustomerId(ctx, sdk, viewer);
-
   const baseMetadata: Record<string, string> = {
     scope: "stage_billing",
     userId: viewer.userIdString,
@@ -361,7 +388,7 @@ export async function createCheckoutSessionHandler(
 
     const session = await sdk.checkout.sessions.create({
       mode: "payment",
-      customer: customerId,
+      customer: await resolveCustomerId(ctx, sdk, viewer),
       line_items: [{ price: topupPriceId, quantity: 1 }],
       success_url: urls.successUrl,
       cancel_url: urls.cancelUrl,
@@ -374,55 +401,24 @@ export async function createCheckoutSessionHandler(
     return { sessionId: session.id, url: session.url };
   }
 
-  // Subscription checkout (start / pro / team), optionally with a 14-day trial.
+  // Subscription checkout (start / pro / team). New subscriptions go through Whop, whose plans carry the 14-day trial.
   const tier = args.tier ?? "pro";
   const billingCycle = args.billingCycle ?? "yearly";
-  const priceId = priceIdForTier(tier, billingCycle);
 
   const existingSubscription = await getCurrentSubscriptionSnapshot(ctx, viewer.userIdString);
+  if (existingSubscription?.provider === "stripe") {
+    return createPlanChangeSession(sdk, existingSubscription, priceIdForTier(tier, billingCycle), urls.returnUrl);
+  }
   if (existingSubscription) {
-    return createPlanChangeSession(sdk, existingSubscription, priceId, urls.returnUrl);
+    throw new Error("You already have a plan. Cancel it under Manage subscription before picking another one.");
   }
 
-  const grantTrial = args.isTrial ?? false;
-  const config = configForPriceId(priceId);
-  const includedSeats = config?.includedSeats ?? 1;
-  const requestedSeats = Math.round(args.seats ?? includedSeats);
-  if (requestedSeats !== includedSeats) {
+  const includedSeats = includedSeatsForTier(tier);
+  if (Math.round(args.seats ?? includedSeats) !== includedSeats) {
     throw new Error(`This plan includes exactly ${includedSeats} seats.`);
   }
 
-  const subscriptionMetadata: Record<string, string> = {
-    ...baseMetadata,
-    priceId,
-    tier,
-    billingCycle,
-    seats: String(requestedSeats),
-    ...(grantTrial ? { isTrial: "true" } : {}),
-  };
-
-  const session = await sdk.checkout.sessions.create({
-    mode: "subscription",
-    customer: customerId,
-    line_items: [{ price: priceId, quantity: 1 }],
-    // Reward codes ("Share on X, get a month free") are entered here.
-    allow_promotion_codes: true,
-    success_url: urls.successUrl,
-    cancel_url: urls.cancelUrl,
-    metadata: {
-      ...baseMetadata,
-      priceId,
-      tier,
-      billingCycle,
-      ...(grantTrial ? { isTrial: "true" } : {}),
-    },
-    subscription_data: {
-      metadata: subscriptionMetadata,
-      ...(grantTrial ? { trial_period_days: TRIAL_DAYS } : {}),
-    },
-  });
-
-  return { sessionId: session.id, url: session.url };
+  return createWhopCheckout(tier, billingCycle, { ...baseMetadata, tier, billingCycle }, urls.successUrl);
 }
 
 export const createCustomerPortalSessionArgs = {
@@ -436,8 +432,11 @@ export async function createCustomerPortalSessionHandler(
   const viewer = (await ctx.runQuery(internal.onboarding.getViewerContext, {})) as ViewerContext;
   const subscription = await getCurrentSubscriptionSnapshot(ctx, viewer.userIdString);
 
-  if (!subscription?.stripeCustomerId) {
-    throw new Error("No Stripe subscription found for this account.");
+  if (!subscription) {
+    throw new Error("No subscription found for this account.");
+  }
+  if (subscription.provider === "whop") {
+    return { url: await whopManageUrl(subscription.whopMembershipId) };
   }
 
   const { returnUrl } = getBillingUrls(args.platform);
@@ -469,8 +468,9 @@ export async function endTrialNowHandler(
   if (subscription.status !== "trialing") {
     throw new Error("Your trial is no longer active.");
   }
-  if (!subscription.stripeSubscriptionId) {
-    throw new Error("Subscription is missing a Stripe id.");
+  if (subscription.provider === "whop") {
+    // Whop has no way to end a trial early; the plan starts with its full credits when the trial ends.
+    throw new Error("Your trial can't be ended early. Your plan starts with its full credits when the trial ends.");
   }
 
   const sdk = new Stripe(requireEnv("STRIPE_SECRET_KEY"));

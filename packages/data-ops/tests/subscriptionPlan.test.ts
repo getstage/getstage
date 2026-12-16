@@ -7,8 +7,16 @@ const modules = import.meta.glob("../convex/**/*.ts");
 const sync = makeFunctionReference<"mutation">("billing:syncSubscriptionMirror");
 const SOLO = "price_solo_monthly";
 
-beforeEach(() => { process.env.STRIPE_SOLO_MONTHLY_PRICE_ID = SOLO; });
-afterEach(() => { delete process.env.STRIPE_SOLO_MONTHLY_PRICE_ID; });
+const WHOP_SOLO = "plan_solo_monthly";
+
+beforeEach(() => {
+  process.env.STRIPE_SOLO_MONTHLY_PRICE_ID = SOLO;
+  process.env.WHOP_SOLO_MONTHLY_PLAN_ID = WHOP_SOLO;
+});
+afterEach(() => {
+  delete process.env.STRIPE_SOLO_MONTHLY_PRICE_ID;
+  delete process.env.WHOP_SOLO_MONTHLY_PLAN_ID;
+});
 
 const syncArgs = (userId: unknown, stripeSubscriptionId: string, stripeStatus: string) =>
   ({ userId, stripeSubscriptionId, stripeCustomerId: "cus_1", stripePriceId: SOLO, stripeStatus, currentPeriodEndMs: 1, cancelAtPeriodEnd: false });
@@ -33,5 +41,19 @@ test("a live subscription that moves to an unconfigured price no longer counts a
   expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("start");
 
   await t.mutation(sync, { ...syncArgs(userId, "sub_1", "active"), stripePriceId: "price_not_configured" });
+  expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("free");
+});
+
+test("a Whop membership gives its plan, and loses it once canceled", async () => {
+  const syncWhop = makeFunctionReference<"mutation">("billing:syncWhopMembership");
+  const t = convexTest(schema, modules);
+  const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Owner", plan: "free" }));
+  const membership = (whopStatus: string) =>
+    ({ userId, membershipId: "mem_1", planId: WHOP_SOLO, whopStatus, currentPeriodEndMs: 1, cancelAtPeriodEnd: false });
+
+  await t.mutation(syncWhop, membership("trialing"));
+  expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("start");
+
+  await t.mutation(syncWhop, membership("canceled"));
   expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("free");
 });

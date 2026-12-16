@@ -85,6 +85,7 @@ import type * as lib_auth_handlers_index from "../lib/auth/handlers/index.js";
 import type * as lib_billing_handlers_index from "../lib/billing/handlers/index.js";
 import type * as lib_billing_handlers_subscriptionMirror from "../lib/billing/handlers/subscriptionMirror.js";
 import type * as lib_billing_handlers_webhooks from "../lib/billing/handlers/webhooks.js";
+import type * as lib_billing_handlers_whop from "../lib/billing/handlers/whop.js";
 import type * as lib_builderProfiles_catalog from "../lib/builderProfiles/catalog.js";
 import type * as lib_builderProfiles_fields from "../lib/builderProfiles/fields.js";
 import type * as lib_credentialVault from "../lib/credentialVault.js";
@@ -269,6 +270,7 @@ declare const fullApi: ApiFromModules<{
   "lib/billing/handlers/index": typeof lib_billing_handlers_index;
   "lib/billing/handlers/subscriptionMirror": typeof lib_billing_handlers_subscriptionMirror;
   "lib/billing/handlers/webhooks": typeof lib_billing_handlers_webhooks;
+  "lib/billing/handlers/whop": typeof lib_billing_handlers_whop;
   "lib/builderProfiles/catalog": typeof lib_builderProfiles_catalog;
   "lib/builderProfiles/fields": typeof lib_builderProfiles_fields;
   "lib/credentialVault": typeof lib_credentialVault;
