@@ -71,3 +71,14 @@ test("an old Whop membership ending says the user's new membership still gives a
   expect(await t.mutation(syncWhop, membership("mem_old", "canceled"))).toBe(true);
   expect((await t.run((ctx) => ctx.db.get(userId)))?.plan).toBe("start");
 });
+
+test("a past-due Whop membership doesn't keep another membership's credits", async () => {
+  const syncWhop = makeFunctionReference<"mutation">("billing:syncWhopMembership");
+  const t = convexTest(schema, modules);
+  const userId = await t.run((ctx) => ctx.db.insert("users", { name: "Owner", plan: "free" }));
+  const membership = (membershipId: string, whopStatus: string) =>
+    ({ userId, membershipId, planId: WHOP_SOLO, whopStatus, currentPeriodEndMs: 1, cancelAtPeriodEnd: false });
+
+  await t.mutation(syncWhop, membership("mem_a", "past_due"));
+  expect(await t.mutation(syncWhop, membership("mem_b", "past_due"))).toBe(false);
+});

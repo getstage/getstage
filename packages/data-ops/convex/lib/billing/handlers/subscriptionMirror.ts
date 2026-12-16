@@ -213,6 +213,7 @@ function priceIdOf(row: { stripePriceId?: string; externalPriceId?: string }) {
 
 // Statuses that still give the user their plan (cancelling = cancelled at period end, still paid up).
 const PLAN_STATUSES = new Set<AppSubscriptionStatus>(["active", "trialing", "cancelling", "past_due"]);
+const CREDIT_STATUSES = new Set<AppSubscriptionStatus>(["active", "trialing", "cancelling"]);
 
 /**
  * The user's plan comes from their live subscriptions with a recognised price only (the same rule as
@@ -294,7 +295,10 @@ export async function syncWhopMembershipHandler(
   const config = configForPriceId(args.planId);
   const rows = await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
   const match = rows.find((row) => row.externalSubscriptionId === args.membershipId);
-  const otherPlanLive = rows.some((row) => row !== match && PLAN_STATUSES.has(row.status as AppSubscriptionStatus));
+  // Only another known plan that may use credits (not past_due) keeps them.
+  const otherPlanLive = rows.some(
+    (row) => row !== match && CREDIT_STATUSES.has(row.status as AppSubscriptionStatus) && tierForPriceId(priceIdOf(row)),
+  );
   const status = mapSubscriptionStatus(args.whopStatus, args.cancelAtPeriodEnd);
   if (config?.kind !== "subscription") {
     console.error("syncWhopMembership: unknown Whop plan", { membershipId: args.membershipId, planId: args.planId });
