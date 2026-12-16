@@ -274,10 +274,10 @@ export const syncWhopMembershipArgs = {
   trialStartedAtMs: v.optional(v.number()),
 };
 
-/**
- * Mirrors a Whop membership into the user's subscription row, the same way Stripe subscriptions are mirrored.
- * Returns whether another subscription of the user still gives a plan.
- */
+/** Whether the user's credits hang on this membership alone, or another running plan of theirs keeps them. */
+export type WhopSyncResult = "userGone" | "onlyPlan" | "otherPlanLive";
+
+/** Mirrors a Whop membership into the user's subscription row, the same way Stripe subscriptions are mirrored. */
 export async function syncWhopMembershipHandler(
   ctx: MutationCtx,
   args: {
@@ -291,21 +291,24 @@ export async function syncWhopMembershipHandler(
     cancelReason?: string;
     trialStartedAtMs?: number;
   },
-) {
+): Promise<WhopSyncResult> {
+  if (!(await ctx.db.get(args.userId))) return "userGone";
   const config = configForPriceId(args.planId);
   const rows = await ctx.db.query("subscriptions").withIndex("by_user", (q) => q.eq("userId", args.userId)).collect();
   const match = rows.find((row) => row.externalSubscriptionId === args.membershipId);
   // Only another known plan that may use credits (not past_due) keeps them.
-  const otherPlanLive = rows.some(
+  const result: WhopSyncResult = rows.some(
     (row) => row !== match && CREDIT_STATUSES.has(row.status as AppSubscriptionStatus) && tierForPriceId(priceIdOf(row)),
-  );
+  )
+    ? "otherPlanLive"
+    : "onlyPlan";
   const status = mapSubscriptionStatus(args.whopStatus, args.cancelAtPeriodEnd);
   if (config?.kind !== "subscription") {
     console.error("syncWhopMembership: unknown Whop plan", { membershipId: args.membershipId, planId: args.planId });
     // Keep the row's plan current, so the old (known) plan can't keep counting.
     if (match) await ctx.db.patch(match._id, { externalPriceId: args.planId, status, updatedAt: now() });
     await syncUserPlan(ctx, args.userId);
-    return otherPlanLive;
+    return result;
   }
 
   const cancelReason = resolveCancelReason(status, args.cancelAtPeriodEnd, args.cancelReason);
@@ -330,7 +333,7 @@ export async function syncWhopMembershipHandler(
   if (match) await ctx.db.replace(match._id, row);
   else await ctx.db.insert("subscriptions", row);
   await syncUserPlan(ctx, args.userId);
-  return otherPlanLive;
+  return result;
 }
 
 export const listWhopSubscriptionsArgs = { userId: v.id("users") };

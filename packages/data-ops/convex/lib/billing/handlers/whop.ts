@@ -5,6 +5,7 @@ import type { Id } from "../../../_generated/dataModel";
 import { httpAction, type ActionCtx } from "../../../_generated/server";
 import { requireEnv } from "../../../helpers/env";
 import { type BillingCycle, type Tier, TRIAL_CREDIT_CAP, configForPriceId, whopPlanIdForTier } from "../../credits/priceConfig";
+import type { WhopSyncResult } from "./subscriptionMirror";
 
 // New subscriptions sell through Whop. Stripe keeps serving the subscriptions that started there.
 
@@ -13,6 +14,9 @@ const WHOP_ORDERS_URL = "https://whop.com/@me/settings/orders";
 
 // Statuses that keep credits live; anything else revokes them so AI runs fail closed (as with Stripe).
 const ACTIVE_STATUSES = new Set(["active", "trialing"]);
+// A paid charge fills the month while the membership runs. past_due is included: Whop can still show it
+// for a moment after the retried charge went through.
+const PAYABLE_STATUSES = new Set(["active", "trialing", "past_due"]);
 
 function whop() {
   return new WhopClient({ token: requireEnv("WHOP_API_KEY") });
@@ -66,7 +70,7 @@ export async function deactivateWhopPromoCode(id: string) {
   await whop().promoCodes.deactivate({ id });
 }
 
-type WhopEvent = {
+export type WhopEvent = {
   type: string;
   data: { id: string; membership_id?: string | null; membership?: { id: string } | null };
 };
@@ -96,13 +100,16 @@ export const whopWebhook = httpAction(async (ctx, request) => {
     return new Response("Invalid signature", { status: 400 });
   }
 
-  const membershipId = membershipIdOf(event);
-  if (membershipId) {
-    const membership = await whop().memberships.retrieve({ id: membershipId });
-    await applyMembership(ctx, event, membership, request.headers.get("webhook-id") ?? `${event.type}:${event.data.id}`);
-  }
+  await applyWhopEvent(ctx, event, request.headers.get("webhook-id") ?? `${event.type}:${event.data.id}`);
   return new Response("OK");
 });
+
+export async function applyWhopEvent(ctx: ActionCtx, event: WhopEvent, deliveryId: string) {
+  const membershipId = membershipIdOf(event);
+  if (!membershipId) return;
+  const membership = await whop().memberships.retrieve({ id: membershipId });
+  await applyMembership(ctx, event, membership, deliveryId);
+}
 
 async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Whop.Membership, deliveryId: string) {
   const userId = membership.metadata?.userId as Id<"users"> | undefined;
@@ -112,7 +119,7 @@ async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Who
   }
 
   const trialing = membership.status === "trialing";
-  const otherPlanLive: boolean = await ctx.runMutation(internal.billing.syncWhopMembership, {
+  const sync: WhopSyncResult = await ctx.runMutation(internal.billing.syncWhopMembership, {
     userId,
     membershipId: membership.id,
     whopUserId: membership.user_id ?? undefined,
@@ -124,15 +131,25 @@ async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Who
     trialStartedAtMs: trialing ? toMs(membership.created_at) : undefined,
   });
 
+  if (sync === "userGone") {
+    console.error("Whop webhook: membership of a deleted account", { type: event.type, membershipId: membership.id });
+    return;
+  }
+
+  // A payment never revokes: the membership's status can lag behind the charge that just went through.
+  if (event.type === "payment.succeeded") {
+    if (PAYABLE_STATUSES.has(membership.status)) await grantPaidMonth(ctx, userId, event.data.id, trialing);
+    return;
+  }
+
   if (!ACTIVE_STATUSES.has(membership.status)) {
     // The credits belong to the plan that's running now: an old membership ending (after a re-subscribe) leaves them.
-    if (!otherPlanLive) {
+    if (sync === "onlyPlan") {
       await ctx.runMutation(internal.credits.revokeCreditsForOwner, { ownerUserId: userId, idempotencyKey: `whop:${deliveryId}` });
     }
     return;
   }
 
-  const config = configForPriceId(membership.variant_id);
   if (event.type === "membership.activated") {
     // Fires again on renewals; the trial grant is keyed on the membership, the invites are taken once.
     if (trialing) {
@@ -146,15 +163,22 @@ async function applyMembership(ctx: ActionCtx, event: WhopEvent, membership: Who
     }
     await ctx.scheduler.runAfter(0, internal.workspaceMembers.invitePendingTeammates, { ownerUserId: userId });
   }
+}
 
-  // A paid charge (first payment or renewal) fills the month. The trial's $0 charge leaves the membership trialing.
-  if (event.type === "payment.succeeded" && !trialing && config?.kind === "subscription") {
-    await ctx.runMutation(internal.credits.grantCreditsForOwner, {
-      ownerUserId: userId,
-      credits: config.monthlyCredits,
-      reason: "monthly_grant",
-      idempotencyKey: `whop:${event.data.id}`,
-    });
-    await ctx.runMutation(internal.emails.recordEmailEvent, { userId, type: "payment_confirmed", metadata: event.data.id });
-  }
+/**
+ * A paid charge fills the month: a signup without a trial, the first charge after the trial and every renewal.
+ * The trial's own $0 signup charge doesn't (the trial grant covers it). Read from Whop, like the membership.
+ */
+async function grantPaidMonth(ctx: ActionCtx, userId: Id<"users">, paymentId: string, trialing: boolean) {
+  const payment = await whop().payments.retrieve({ id: paymentId });
+  const config = payment.variant_id ? configForPriceId(payment.variant_id) : undefined;
+  const trialSignup = payment.billing_reason === "subscription_create" && trialing;
+  if (payment.status !== "paid" || trialSignup || config?.kind !== "subscription") return;
+  await ctx.runMutation(internal.credits.grantCreditsForOwner, {
+    ownerUserId: userId,
+    credits: config.monthlyCredits,
+    reason: "monthly_grant",
+    idempotencyKey: `whop:${payment.id}`,
+  });
+  await ctx.runMutation(internal.emails.recordEmailEvent, { userId, type: "payment_confirmed", metadata: payment.id });
 }
