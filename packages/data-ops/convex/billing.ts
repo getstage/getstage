@@ -65,6 +65,11 @@ export const createCustomerPortalSession = action({
   handler: handlers.createCustomerPortalSessionHandler,
 });
 
+export const cancelSubscription = action({
+  args: handlers.cancelSubscriptionArgs,
+  handler: handlers.cancelSubscriptionHandler,
+});
+
 export const endTrialNow = action({
   args: handlers.endTrialNowArgs,
   handler: handlers.endTrialNowHandler,

@@ -18,6 +18,7 @@ import {
 } from "../billing/creditUsageDisplay";
 import { usePlatform } from "../platform";
 import { UpgradePaywallModal } from "../billing/UpgradePaywallModal";
+import { CancelSubscriptionDialog } from "./CancelSubscriptionDialog";
 
 type TopupSize = "small" | "medium" | "large";
 
@@ -83,6 +84,10 @@ export function BillingPanel() {
   const purchases = usePurchaseHistoryQuery();
   const createCheckoutSession = useConvexAction(api.billing.createCheckoutSession);
   const createCustomerPortalSession = useConvexAction(api.billing.createCustomerPortalSession);
+  const cancelSubscription = useConvexAction(api.billing.cancelSubscription);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [pendingTopup, setPendingTopup] = useState<TopupSize | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -98,6 +103,7 @@ export function BillingPanel() {
   const isTrialing = subscription?.status === "trialing";
   const isPaymentFailed =
     subscription?.status === "past_due" || subscription?.status === "unpaid";
+  const canCancel = Boolean(subscription) && !isWorkspaceMember && !subscription?.cancelAtPeriodEnd;
   const paymentLabel = subscription?.paymentMethodBrand
     ? `${capitalize(subscription.paymentMethodBrand)} ${subscription.paymentMethodLast4 ? `•••• ${subscription.paymentMethodLast4}` : ""}`
     : "Manage in customer portal";
@@ -149,6 +155,24 @@ export function BillingPanel() {
       setActionError(toUserFacingErrorMessage(error, "Checkout could not be started. Please try again."));
     } finally {
       setPortalLoading(false);
+    }
+  }
+
+  function openCancelDialog() {
+    setCancelError(null);
+    setCancelDialogOpen(true);
+  }
+
+  async function confirmCancel() {
+    setIsCancelling(true);
+    setCancelError(null);
+    try {
+      await cancelSubscription({});
+      setCancelDialogOpen(false);
+    } catch (error) {
+      setCancelError(toUserFacingErrorMessage(error, "Your subscription could not be cancelled. Please try again."));
+    } finally {
+      setIsCancelling(false);
     }
   }
 
@@ -214,6 +238,15 @@ export function BillingPanel() {
               </button>
               )}
             </div>
+            {canCancel ? (
+              <button
+                type="button"
+                onClick={openCancelDialog}
+                className="mt-[20px] text-[12px] font-medium leading-[1.5] text-[#737373] underline decoration-[#d4d4d4] underline-offset-[3px] transition-colors hover:text-[#404040]"
+              >
+                Cancel subscription
+              </button>
+            ) : null}
           </SettingsRow>
         </SettingsCard>
 
@@ -337,6 +370,17 @@ export function BillingPanel() {
         }}
         variant="topup"
       />
+
+      {cancelDialogOpen ? (
+        <CancelSubscriptionDialog
+          planName={planName}
+          accessUntil={periodDate}
+          onClose={() => setCancelDialogOpen(false)}
+          onConfirm={() => void confirmCancel()}
+          error={cancelError}
+          isCancelling={isCancelling}
+        />
+      ) : null}
     </div>
   );
 }
