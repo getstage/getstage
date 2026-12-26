@@ -19,7 +19,7 @@ export function CancelSubscriptionDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="cancel-subscription-title"
-      onClick={onClose}
+      onClick={isCancelling ? undefined : onClose}
     >
       <div
         className="w-full max-w-[516px] rounded-[12px] bg-[#F5F5F5] p-[4px] shadow-[0_0.45px_0.5px_rgba(10,10,10,0.25)]"
@@ -38,8 +38,9 @@ export function CancelSubscriptionDialog({
           <div className="mt-[24px] flex items-center gap-[8px]">
             <button
               type="button"
+              disabled={isCancelling}
               onClick={onClose}
-              className="rounded-[6px] bg-[#F5F5F5] px-[16px] py-[8px] text-[12px] font-medium leading-none text-[#171717] shadow-[0_0.45px_0.5px_rgba(10,10,10,0.25)] transition-colors hover:bg-[#ECECEC]"
+              className="rounded-[6px] bg-[#F5F5F5] px-[16px] py-[8px] text-[12px] font-medium leading-none text-[#171717] shadow-[0_0.45px_0.5px_rgba(10,10,10,0.25)] transition-colors enabled:hover:bg-[#ECECEC] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Keep subscription
             </button>
