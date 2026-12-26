@@ -48,6 +48,12 @@ export async function cancelWhopMembership(membershipId: string) {
   await whop().memberships.cancel({ id: membershipId, cancel_at_period_end: false });
 }
 
+/** The customer's own cancel: no further charges, the plan runs until the paid period (or trial) ends. */
+export async function cancelWhopAtPeriodEnd(ctx: ActionCtx, userId: Id<"users">, membershipId: string) {
+  const membership = await whop().memberships.cancel({ id: membershipId, cancel_at_period_end: true });
+  await syncMembership(ctx, membership, userId);
+}
+
 // The "Share on X" reward: $29 off one Solo monthly payment, usable once. Returns the promo code id.
 export async function createWhopRewardCode(code: string, expiresAt: Date) {
   const promo = await whop().promoCodes.create({
@@ -141,17 +147,7 @@ async function applyMembership(
   deliveryId: string,
 ) {
   const trialing = membership.status === "trialing";
-  const sync: WhopSyncResult = await ctx.runMutation(internal.billing.syncWhopMembership, {
-    userId,
-    membershipId: membership.id,
-    whopUserId: membership.user_id ?? undefined,
-    planId: membership.variant_id,
-    whopStatus: membership.status,
-    currentPeriodEndMs: toMs(membership.current_period_end),
-    cancelAtPeriodEnd: membership.cancel_at_period_end,
-    cancelReason: membership.cancellation_reason ?? undefined,
-    trialStartedAtMs: trialing ? toMs(membership.created_at) : undefined,
-  });
+  const sync = await syncMembership(ctx, membership, userId);
 
   if (sync === "userGone") {
     console.error("Whop webhook: membership of a deleted account", { type: event.type, membershipId: membership.id });
@@ -187,6 +183,20 @@ async function applyMembership(
     }
     await ctx.scheduler.runAfter(0, internal.workspaceMembers.invitePendingTeammates, { ownerUserId: userId });
   }
+}
+
+function syncMembership(ctx: ActionCtx, membership: Whop.Membership, userId: Id<"users">): Promise<WhopSyncResult> {
+  return ctx.runMutation(internal.billing.syncWhopMembership, {
+    userId,
+    membershipId: membership.id,
+    whopUserId: membership.user_id ?? undefined,
+    planId: membership.variant_id,
+    whopStatus: membership.status,
+    currentPeriodEndMs: toMs(membership.current_period_end),
+    cancelAtPeriodEnd: membership.cancel_at_period_end,
+    cancelReason: membership.cancellation_reason ?? undefined,
+    trialStartedAtMs: membership.status === "trialing" ? toMs(membership.created_at) : undefined,
+  });
 }
 
 /**

@@ -1,10 +1,10 @@
 import { getFunctionName } from "convex/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const whop = { membership: vi.fn(), payment: vi.fn(), payments: vi.fn(), update: vi.fn() };
+const whop = { membership: vi.fn(), payment: vi.fn(), payments: vi.fn(), update: vi.fn(), cancel: vi.fn() };
 vi.mock("@whop/sdk", () => ({
   WhopClient: class {
-    memberships = { retrieve: whop.membership, update: whop.update };
+    memberships = { retrieve: whop.membership, update: whop.update, cancel: whop.cancel };
     payments = { retrieve: whop.payment, list: whop.payments };
   },
 }));
@@ -13,7 +13,7 @@ vi.mock("../convex/helpers/env", () => ({
   requireEnv: () => "key",
 }));
 
-const { applyWhopEvent } = await import("../convex/lib/billing/handlers/whop");
+const { applyWhopEvent, cancelWhopAtPeriodEnd } = await import("../convex/lib/billing/handlers/whop");
 
 function fakeCtx(sync: string) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
@@ -136,5 +136,18 @@ describe("Whop races and store purchases", () => {
     expect(calls.find((call) => call.name.endsWith("findOrCreateUserForEmail"))?.args).toEqual({ email: "Buyer@Example.com" });
     expect(whop.update).toHaveBeenCalledWith({ id: "mem_1", metadata: { userId: "user_store" } });
     expect(credits()).toMatchObject([{ name: "grantCreditsForOwner", ownerUserId: "user_store", credits: 2000 }]);
+  });
+});
+
+describe("Cancel from Stage", () => {
+  test("cancels at period end and mirrors it at once, credits untouched", async () => {
+    whop.cancel.mockResolvedValue({ ...membership("active"), cancel_at_period_end: true });
+    const { ctx, credits, calls } = fakeCtx("onlyPlan");
+    await cancelWhopAtPeriodEnd(ctx, "user_1" as never, "mem_1");
+    expect(whop.cancel).toHaveBeenCalledWith({ id: "mem_1", cancel_at_period_end: true });
+    expect(calls).toMatchObject([
+      { name: "billing:syncWhopMembership", args: { userId: "user_1", membershipId: "mem_1", cancelAtPeriodEnd: true } },
+    ]);
+    expect(credits()).toEqual([]);
   });
 });

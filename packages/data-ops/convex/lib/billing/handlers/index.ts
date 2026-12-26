@@ -16,7 +16,7 @@ import {
   priceIdForTier,
   tierForPriceId,
 } from "../../credits/priceConfig";
-import { createWhopCheckout, whopManageUrl } from "./whop";
+import { cancelWhopAtPeriodEnd, createWhopCheckout, whopManageUrl } from "./whop";
 import {
   cancelReasonFromStripeSubscription,
   trialStartedAtMsFromStripe,
@@ -447,6 +447,27 @@ export async function createCustomerPortalSessionHandler(
   });
 
   return session;
+}
+
+export const cancelSubscriptionArgs = {};
+
+// The viewer cancels their own plan from Stage: no further charges, access runs until the period (or trial) ends.
+export async function cancelSubscriptionHandler(ctx: ActionCtx): Promise<{ accessUntil: number }> {
+  const viewer = (await ctx.runQuery(internal.onboarding.getViewerContext, {})) as ViewerContext;
+  const subscription = await getCurrentSubscriptionSnapshot(ctx, viewer.userIdString);
+
+  if (!subscription) {
+    throw new Error("No subscription to cancel.");
+  }
+  if (!subscription.cancelAtPeriodEnd) {
+    if (subscription.provider === "whop") {
+      await cancelWhopAtPeriodEnd(ctx, viewer.userId, subscription.whopMembershipId);
+    } else {
+      const sdk = new Stripe(requireEnv("STRIPE_SECRET_KEY"));
+      await sdk.subscriptions.update(subscription.stripeSubscriptionId, { cancel_at_period_end: true });
+    }
+  }
+  return { accessUntil: subscription.currentPeriodEnd };
 }
 
 export const endTrialNowArgs = {};
