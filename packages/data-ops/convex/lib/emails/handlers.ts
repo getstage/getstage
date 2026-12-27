@@ -163,7 +163,7 @@ export type SendContext = {
   user: {
     email: string | null;
     name: string | null;
-    datafastVisitorId: string | null;
+    isMac: boolean;
     appDownloadedAt: number | null;
     emailUnsubscribedAt: number | null;
     emailUnsubscribeToken: string | null;
@@ -187,7 +187,7 @@ export async function getSendContextHandler(
     user: {
       email: user.email ?? null,
       name: user.name ?? null,
-      datafastVisitorId: user.datafastVisitorId ?? null,
+      isMac: user.isMac ?? true, // unknown counts as Mac
       appDownloadedAt: user.appDownloadedAt ?? null,
       emailUnsubscribedAt: user.emailUnsubscribedAt ?? null,
       emailUnsubscribeToken: user.emailUnsubscribeToken ?? null,
@@ -280,15 +280,13 @@ export async function cleanupFinalizedEmailsHandler(
 // Authed mutations called from the apps.
 // ---------------------------------------------------------------------------
 
-export const attachDatafastVisitorArgs = { datafastVisitorId: v.string() };
+export const recordPlatformArgs = { isMac: v.boolean() };
 
-export async function attachDatafastVisitorHandler(
-  ctx: MutationCtx,
-  args: { datafastVisitorId: string },
-) {
+// Somebody seen on a Mac once has a Mac, also when they later visit on their phone.
+export async function recordPlatformHandler(ctx: MutationCtx, args: { isMac: boolean }) {
   const user = await requireAuthUser(ctx);
-  if (user.datafastVisitorId === args.datafastVisitorId) return;
-  await ctx.db.patch(user._id, { datafastVisitorId: args.datafastVisitorId, updatedAt: now() });
+  if (user.isMac || user.isMac === args.isMac) return;
+  await ctx.db.patch(user._id, { isMac: args.isMac, updatedAt: now() });
 }
 
 export const recordAppOpenedArgs = {};

@@ -57,3 +57,15 @@ export function resetAnalyticsUser() {
 export function captureEvent(name: string, properties?: Record<string, unknown>) {
   void getClient()?.then((posthog) => posthog?.capture(name, properties));
 }
+
+/** Same event, at most once per browser session for this key. */
+export function captureEventOnce(name: string, key: string, properties?: Record<string, unknown>) {
+  const storageKey = `analytics_event:${key}`;
+  try {
+    if (sessionStorage.getItem(storageKey)) return;
+    sessionStorage.setItem(storageKey, "1");
+  } catch {
+    // Storage blocked: a repeated event beats a missing one.
+  }
+  captureEvent(name, properties);
+}

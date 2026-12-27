@@ -3,7 +3,7 @@ import { useAction as useConvexAction } from "convex/react";
 import type { BillingCycle } from "@/components/onboarding/OnboardingPaywall";
 import { useFeedback } from "@/hooks/useFeedback";
 import { api } from "@/lib/convex";
-import { getDatafastCheckoutMetadata, trackDatafastGoal } from "@/lib/datafast";
+import { captureEvent } from "@/lib/analytics";
 import { capitalize } from "@/lib/format";
 import { showFriendlyFeedback } from "./feedback";
 
@@ -41,12 +41,11 @@ export function useBillingSettings({ profilePlan, subscription }: BillingSetting
       const result = await createCheckoutSession({
         billingCycle,
         source: "settings_billing",
-        ...getDatafastCheckoutMetadata(),
       });
       if (!result.url) {
         throw new Error("Stripe checkout URL is missing.");
       }
-      trackDatafastGoal("checkout_started", {
+      captureEvent("checkout_started", {
         source: "settings_billing",
         billing_cycle: billingCycle,
         plan: "pro",

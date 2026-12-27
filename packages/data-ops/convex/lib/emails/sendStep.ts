@@ -4,7 +4,6 @@ import type { Id } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
 import { getSiteUrl } from "../../helpers/env";
 import { renderStageEmail, type StageEmailProps } from "stage-emails";
-import { detectPlatform } from "./platform";
 import { SUBJECTS } from "./config";
 import type { SendContext } from "./handlers";
 
@@ -81,12 +80,11 @@ export async function sendStepHandler(ctx: ActionCtx, args: { emailId: Id<"sched
 async function computeSkip(
   ctx: ActionCtx,
   row: { template: string; flow: string; userId: Id<"users"> },
-  user: { datafastVisitorId: string | null; appDownloadedAt: number | null },
+  user: { isMac: boolean; appDownloadedAt: number | null },
 ): Promise<string | null> {
   if (row.template === "download_reminder") {
     if (user.appDownloadedAt) return "app_downloaded";
-    const { isMac } = await detectPlatform(user.datafastVisitorId ?? undefined);
-    if (!isMac) return "not_mac";
+    if (!user.isMac) return "not_mac";
   }
 
   if (row.flow === "trial") {

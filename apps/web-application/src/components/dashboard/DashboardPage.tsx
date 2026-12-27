@@ -30,11 +30,7 @@ import {
 } from "@/features/onboarding/pendingOnboardingProject";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/convex";
-import {
-  getDatafastCheckoutMetadata,
-  trackDatafastGoal,
-  trackDatafastGoalOnce,
-} from "@/lib/datafast";
+import { captureEvent, captureEventOnce } from "@/lib/analytics";
 import { toUserFacingErrorMessage } from "@/lib/errors";
 import { getGreeting } from "@/lib/utils";
 
@@ -127,7 +123,7 @@ export function DashboardPage() {
 
         clearPendingOnboardingProject();
         await markProjectCreated({});
-        trackDatafastGoalOnce("first_project_created", "first_project_created", {
+        captureEventOnce("first_project_created", "first_project_created", {
           source: projectToCreate.source,
           project_type: projectToCreate.project.type,
           method: projectToCreate.project.method,
@@ -166,12 +162,11 @@ export function DashboardPage() {
     try {
       const result = await createCheckoutSession({
         source: "dashboard_upgrade",
-        ...getDatafastCheckoutMetadata(),
       });
       if (!result.url) {
         throw new Error("Stripe checkout URL is missing.");
       }
-      trackDatafastGoal("checkout_started", {
+      captureEvent("checkout_started", {
         source: "dashboard_upgrade",
         billing_cycle: "yearly",
         plan: "pro",

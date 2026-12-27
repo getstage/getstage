@@ -16,11 +16,7 @@ import {
 import type { OnboardingStepId, OnboardingSubmission } from "@/features/onboarding/model";
 import { AI_ROADMAPS } from "@/lib/constants";
 import { api } from "@/lib/convex";
-import {
-  getDatafastCheckoutMetadata,
-  trackDatafastGoal,
-  trackDatafastGoalOnce,
-} from "@/lib/datafast";
+import { captureEvent, captureEventOnce } from "@/lib/analytics";
 import { toUserFacingErrorMessage } from "@/lib/errors";
 import { googleSheetsUrlSchema } from "@/lib/validation";
 import type { ClaudeConnectionSummary } from "@/types/settings";
@@ -120,7 +116,7 @@ export function useOnboardingController({
     setCheckoutError(null);
     resetDraftRef.current?.();
 
-    trackDatafastGoalOnce("onboarding_started", "onboarding_started", {
+    captureEventOnce("onboarding_started", "onboarding_started", {
       source: "onboarding_modal",
     });
   }, [open]);
@@ -312,7 +308,7 @@ export function useOnboardingController({
 
     try {
       await completeOnboarding({ workCategory: submission.fieldOfWork });
-      trackDatafastGoalOnce("onboarding_completed", "onboarding_completed", {
+      captureEventOnce("onboarding_completed", "onboarding_completed", {
         source: "onboarding_paywall",
         work_category: submission.fieldOfWork,
       });
@@ -325,12 +321,11 @@ export function useOnboardingController({
         tier,
         billingCycle,
         source: "onboarding_paywall",
-        ...getDatafastCheckoutMetadata(),
       });
       if (!result.url) {
         throw new Error("Checkout URL missing.");
       }
-      trackDatafastGoal("checkout_started", {
+      captureEvent("checkout_started", {
         source: "onboarding_paywall",
         billing_cycle: billingCycle,
         plan: tier,
@@ -399,7 +394,7 @@ export function useOnboardingController({
         setSheetUrl(normalizedUrl);
         setCsvImported(true);
         setCsvConnected(true);
-        trackDatafastGoal("google_sheets_connected", {
+        captureEvent("google_sheets_connected", {
           source: "onboarding_integrations",
           import_type: "google_sheet",
         });

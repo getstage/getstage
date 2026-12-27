@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toUserFacingErrorMessage } from "@/lib/errors";
-import { trackDatafastGoalOnce } from "@/lib/datafast";
+import { captureEventOnce } from "@/lib/analytics";
 import { resolvePortalShareUrl } from "@/lib/portal";
 import type { ProjectShareController } from "@/features/project-detail/controllers";
 import type { Project } from "@/types";
@@ -44,7 +44,7 @@ export function useShareLink({
       }
 
       if (project?.id) {
-        trackDatafastGoalOnce("portal_shared", `portal_shared:${project.id}`, {
+        captureEventOnce("portal_shared", `portal_shared:${project.id}`, {
           source: "share_dialog",
           project_id: project.id,
         });

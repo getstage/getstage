@@ -96,7 +96,6 @@ import type * as lib_desktop_handlers_index from "../lib/desktop/handlers/index.
 import type * as lib_emails_client from "../lib/emails/client.js";
 import type * as lib_emails_config from "../lib/emails/config.js";
 import type * as lib_emails_handlers from "../lib/emails/handlers.js";
-import type * as lib_emails_platform from "../lib/emails/platform.js";
 import type * as lib_emails_sendStep from "../lib/emails/sendStep.js";
 import type * as lib_emails_subscriptionStatus from "../lib/emails/subscriptionStatus.js";
 import type * as lib_emails_unsubscribe from "../lib/emails/unsubscribe.js";
@@ -281,7 +280,6 @@ declare const fullApi: ApiFromModules<{
   "lib/emails/client": typeof lib_emails_client;
   "lib/emails/config": typeof lib_emails_config;
   "lib/emails/handlers": typeof lib_emails_handlers;
-  "lib/emails/platform": typeof lib_emails_platform;
   "lib/emails/sendStep": typeof lib_emails_sendStep;
   "lib/emails/subscriptionStatus": typeof lib_emails_subscriptionStatus;
   "lib/emails/unsubscribe": typeof lib_emails_unsubscribe;

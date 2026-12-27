@@ -14,7 +14,7 @@ We have **too many sources of truth**:
 |--------|----------|---------|
 | **320+ `.md` files** | Deep specs, history | Daily status |
 | **Notion boards** | Tasks, bugs, client portal | Technical runbooks |
-| **Datafa.st** | User analytics in production | Dev workflow |
+| **PostHog** | User analytics in production | Dev workflow |
 | **Greptile** | PR review comments | Pre-PR quality, local dev |
 | **Code** | What actually runs | Planning |
 
@@ -30,7 +30,7 @@ We have **too many sources of truth**:
 | **`PROJECT_STATUS.md`** | Current version, blockers, this week | Long specs |
 | **`ARCHITECTURE.md`** | System map, branches | Task tracking |
 | **`.md` archive / feature plans** | How to build X (linked from Notion) | “What’s live today” |
-| **Datafa.st** | Production goals / visitors | Testing |
+| **PostHog** | Production goals / visitors | Testing |
 | **Greptile** | Automated PR review on `getstage/getstage` | Local pre-push checks |
 | **Terminal + DMG** | Desktop idle energy gate | Web E2E |
 | **GitHub Actions** (to add) | Lint, typecheck, smoke tests on PR | 30 min energy soak |
@@ -170,7 +170,7 @@ Greptile is **one layer**. Add these **before** PR:
 | Pre-push | `scripts/desktop-idle-benchmark.sh` (to build) | Before desktop release |
 | PR | **Greptile** | Automatic on PR |
 | PR | GitHub Actions: lint + test | On every PR (to add) |
-| Post-merge | Datafa.st | Production usage |
+| Post-merge | PostHog | Production usage |
 | Manual | Notion “TESTING VERY IMPORTANT” card | Release checklist |
 | Partner | Adrien smoke test | Optional after you PASS locally |
 

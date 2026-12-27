@@ -51,9 +51,9 @@ export const cleanupFinalizedEmails = internalMutation({
 });
 
 // Authed — called from the apps.
-export const attachDatafastVisitor = mutation({
-  args: handlers.attachDatafastVisitorArgs,
-  handler: handlers.attachDatafastVisitorHandler,
+export const recordPlatform = mutation({
+  args: handlers.recordPlatformArgs,
+  handler: handlers.recordPlatformHandler,
 });
 
 export const recordAppOpened = mutation({
