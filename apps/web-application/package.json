@@ -32,6 +32,7 @@
     "smoke:top3": "pnpm run smoke:rest && pnpm run smoke:stitch",
     "check:seo": "node scripts/check-seo.mjs",
     "check:page-shell": "node scripts/check-page-shell.mjs",
+    "test:analytics": "node --import tsx --test src/lib/cleanAnalyticsUrl.test.ts",
     "test:telemetry": "node --import tsx --test worker/telemetry/telemetry.test.ts",
     "telemetry:deploy:testing": "pnpm run test:telemetry && pnpm run typecheck && wrangler deploy --config wrangler.telemetry.jsonc -e testing"
   },
@@ -67,6 +68,7 @@
     "hono": "4.12.9",
     "jose": "5.10.0",
     "motion": "^12.4.0",
+    "posthog-js": "^1.438.24",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-helmet-async": "^2.0.5",

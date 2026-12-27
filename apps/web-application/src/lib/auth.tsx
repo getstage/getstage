@@ -5,10 +5,11 @@
  * Components and routes only import from this file.
  */
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from "react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@/lib/convex";
+import { identifyUser, resetAnalyticsUser } from "@/lib/analytics";
 import { getDatafastCheckoutMetadata } from "@/lib/datafast";
 
 export type AuthUser = {
@@ -43,6 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void signOut();
     }
   }, [authLoading, identity, isAuthenticated, signOut]);
+
+  const userId = identity?.id;
+  const userEmail = identity?.email;
+  useEffect(() => {
+    if (userId && userEmail) identifyUser({ id: userId, email: userEmail });
+  }, [userId, userEmail]);
 
   // Attach the DataFast visitor id to the user right after signup so the email
   // engine can detect Mac vs Windows at send time (drives the download-reminder
@@ -96,5 +103,8 @@ export function useSignIn() {
 
 export function useSignOut() {
   const { signOut } = useAuthActions();
-  return signOut;
+  return useCallback(async () => {
+    await signOut();
+    resetAnalyticsUser();
+  }, [signOut]);
 }

@@ -40,6 +40,7 @@
 ## Product analytics — 2026-10-27 (prod-v0.2.66)
 
 - Mac app: PostHog (EU) with autocapture, session replay (inputs masked), users identified by Stage user ID + email, and `run_started` / `run_completed` / `run_failed` / `run_cancelled` per workflow mode. Existing DataFast goals (`checkout_started`, ...) are sent to PostHog too. Key `VITE_POSTHOG_KEY` comes from the GitHub secret `DESKTOP_VITE_POSTHOG_KEY`, set only in the `production` environment, so testing builds send nothing.
+- Website: PostHog page views, named goals and sign-in identification on getstage.co only (`src/lib/analytics.ts`, key `VITE_POSTHOG_KEY` in `.env.production`). No autocapture or replay; portal/invite tokens and query strings are removed first. Website events have `$host` = getstage.co, the Mac app has `stage`.
 - Website worker: DataFast AI crawler tracking (`@datafast/ai-crawl`). Active only where the Cloudflare secret `DATAFAST_WEBSITE_ID` is set (`stage-app-production`).
 - Telemetry Worker allows app version 0.2.66.
 

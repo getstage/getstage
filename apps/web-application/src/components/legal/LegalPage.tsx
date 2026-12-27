@@ -205,7 +205,7 @@ const privacySections: LegalSection[] = [
     title: "7. Analytics and cookies",
     body: [
       "Stage may use cookies, local storage, and similar technologies to keep you signed in, remember preferences, secure the service, understand usage, and improve the product.",
-      "We use analytics tools, including DataFast, to understand how Stage is used and which product or marketing activities are effective. You can control cookies through your browser settings, though some features may not work correctly without them.",
+      "We use analytics tools, including PostHog and DataFast, to understand how Stage is used and which product or marketing activities are effective. You can control cookies through your browser settings, though some features may not work correctly without them.",
     ],
   },
   {
