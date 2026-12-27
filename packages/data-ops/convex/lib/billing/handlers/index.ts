@@ -254,6 +254,7 @@ export const createCheckoutSessionArgs = {
   seats: v.optional(v.number()),
   topupSize: v.optional(v.union(v.literal("small"), v.literal("medium"), v.literal("large"))),
   source: v.optional(v.string()),
+  // Ignored. Website tabs opened before DataFast was removed still send these.
   datafastVisitorId: v.optional(v.string()),
   datafastSessionId: v.optional(v.string()),
   platform: v.optional(v.union(v.literal("web"), v.literal("desktop"))),
@@ -349,8 +350,6 @@ export async function createCheckoutSessionHandler(
     seats?: number;
     topupSize?: TopupSize;
     source?: string;
-    datafastVisitorId?: string;
-    datafastSessionId?: string;
     platform?: "web" | "desktop";
     returnPath?: string;
   },
@@ -364,8 +363,6 @@ export async function createCheckoutSessionHandler(
     scope: "stage_billing",
     userId: viewer.userIdString,
     ...(args.source ? { source: args.source } : {}),
-    ...(args.datafastVisitorId ? { datafast_visitor_id: args.datafastVisitorId } : {}),
-    ...(args.datafastSessionId ? { datafast_session_id: args.datafastSessionId } : {}),
   };
 
   if (kind === "topup") {

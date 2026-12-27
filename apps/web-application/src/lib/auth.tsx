@@ -5,11 +5,11 @@
  * Components and routes only import from this file.
  */
 
-import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, type ReactNode } from "react";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { api } from "@/lib/convex";
-import { getDatafastCheckoutMetadata } from "@/lib/datafast";
+import { identifyUser, resetAnalyticsUser } from "@/lib/analytics";
 
 export type AuthUser = {
   id: string;
@@ -25,6 +25,11 @@ type AuthState = {
   isLoading: boolean;
   isAuthenticated: boolean;
 };
+
+// iPads also report "Macintosh", but have a touch screen.
+function isMac() {
+  return navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints === 0;
+}
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -44,24 +49,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [authLoading, identity, isAuthenticated, signOut]);
 
-  // Attach the DataFast visitor id to the user right after signup so the email
-  // engine can detect Mac vs Windows at send time (drives the download-reminder
-  // skip). The mutation is idempotent, and we only fire it once per session.
-  const attachDatafastVisitor = useMutation(api.emails.attachDatafastVisitor);
-  const datafastAttachedRef = useRef(false);
+  const userId = identity?.id;
+  const userEmail = identity?.email;
   useEffect(() => {
-    if (authLoading || !isAuthenticated || identity === undefined || identity === null || datafastAttachedRef.current) {
-      return;
-    }
-    const { datafastVisitorId } = getDatafastCheckoutMetadata();
-    if (!datafastVisitorId) {
-      return;
-    }
-    datafastAttachedRef.current = true;
-    void attachDatafastVisitor({ datafastVisitorId }).catch((error) => {
-      console.error("[emails] attachDatafastVisitor failed", error);
+    if (userId && userEmail) identifyUser({ id: userId, email: userEmail });
+  }, [userId, userEmail]);
+
+  // The download reminder email only goes to people on a Mac.
+  const recordPlatform = useMutation(api.emails.recordPlatform);
+  useEffect(() => {
+    if (!userId) return;
+    void recordPlatform({ isMac: isMac() }).catch((error) => {
+      console.error("[emails] recordPlatform failed", error);
     });
-  }, [authLoading, isAuthenticated, identity, attachDatafastVisitor]);
+  }, [userId, recordPlatform]);
 
   return (
     <AuthContext.Provider
@@ -96,5 +97,8 @@ export function useSignIn() {
 
 export function useSignOut() {
   const { signOut } = useAuthActions();
-  return signOut;
+  return useCallback(async () => {
+    await signOut();
+    resetAnalyticsUser();
+  }, [signOut]);
 }

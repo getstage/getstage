@@ -17,11 +17,7 @@ import {
 import type { OnboardingAnswers, OnboardingStepId, OnboardingSubmission } from "@/features/onboarding/model";
 import { AI_ROADMAPS } from "@/lib/constants";
 import { api } from "@/lib/convex";
-import {
-  getDatafastCheckoutMetadata,
-  trackDatafastGoal,
-  trackDatafastGoalOnce,
-} from "@/lib/datafast";
+import { captureEvent, captureEventOnce } from "@/lib/analytics";
 import { isProjectUpgradeRequiredError, toUserFacingErrorMessage } from "@stage/project-ui/errors";
 import { openExternalLink } from "@/lib/settings/openExternalLink";
 import { googleSheetsUrlSchema } from "@stage/project-ui/validation";
@@ -149,7 +145,7 @@ export function useOnboardingController({
     resetDraftRef.current?.();
 
     if (startingStep === "welcome") {
-      trackDatafastGoalOnce("onboarding_started", "onboarding_started", {
+      captureEventOnce("onboarding_started", "onboarding_started", {
         source: "onboarding_modal",
       });
     }
@@ -214,7 +210,7 @@ export function useOnboardingController({
           });
           await saveProjectStart(created.id);
           await markProjectCreated({});
-          trackDatafastGoalOnce("first_project_created", "first_project_created", {
+          captureEventOnce("first_project_created", "first_project_created", {
             source: "onboarding_creation",
             project_type: draft.projectType ?? submission.fieldOfWork,
             method: draft.method,
@@ -447,7 +443,7 @@ export function useOnboardingController({
     try {
       if (isConvexAuthenticated) {
         await completeOnboarding({ workCategory: submission.fieldOfWork });
-        trackDatafastGoalOnce("onboarding_completed", "onboarding_completed", {
+        captureEventOnce("onboarding_completed", "onboarding_completed", {
           source: "onboarding_paywall",
           work_category: submission.fieldOfWork,
         });
@@ -468,13 +464,12 @@ export function useOnboardingController({
         billingCycle,
         isTrial: true,
         source: "onboarding_paywall",
-        ...getDatafastCheckoutMetadata(),
         platform: "desktop",
       });
       if (!result.url) {
         throw new Error("Checkout URL missing.");
       }
-      trackDatafastGoal("checkout_started", {
+      captureEvent("checkout_started", {
         source: "onboarding_paywall",
         billing_cycle: billingCycle,
         plan: tier,
@@ -557,7 +552,7 @@ export function useOnboardingController({
         setSheetUrl(normalizedUrl);
         setCsvImported(true);
         setCsvConnected(true);
-        trackDatafastGoal("google_sheets_connected", {
+        captureEvent("google_sheets_connected", {
           source: "onboarding_integrations",
           import_type: "google_sheet",
         });

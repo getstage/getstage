@@ -1,12 +1,10 @@
 import { metaForPath } from "../src/marketing/pageMeta";
 import { getWebRouteLockRedirect } from "../src/lib/webRoutePolicy";
 import { handleTelemetry, type TelemetryEnv } from "./telemetry/index";
-import { trackAICrawlerResponse, type WaitUntilContext } from "@datafast/ai-crawl";
 export { TelemetryState } from "./telemetry/state";
 interface Env extends TelemetryEnv {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
   CONVEX_HTTP_ORIGIN?: string;
-  DATAFAST_WEBSITE_ID?: string;
 }
 
 const PRODUCTION_HOSTS = ["getstage.co", "www.getstage.co"];
@@ -26,15 +24,7 @@ function buildProxyUrl(requestUrl: URL, backendOrigin: string) {
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: WaitUntilContext): Promise<Response> {
-    const response = await handleRequest(request, env);
-    // AI crawlers skip the browser DataFast script, so the worker reports them.
-    // Only the production worker has DATAFAST_WEBSITE_ID set.
-    if (env.DATAFAST_WEBSITE_ID) {
-      trackAICrawlerResponse(request, response, ctx, { websiteId: env.DATAFAST_WEBSITE_ID });
-    }
-    return response;
-  },
+  fetch: handleRequest,
 };
 
 async function handleRequest(request: Request, env: Env): Promise<Response> {

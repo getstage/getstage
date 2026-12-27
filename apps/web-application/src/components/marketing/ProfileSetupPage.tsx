@@ -1,6 +1,6 @@
 import { PageLoading } from "@/components/shared/PageLoading";
 import { X, Check } from "@phosphor-icons/react";
-import { trackDatafastGoal } from "@/lib/datafast";
+import { captureEvent } from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { useAuth } from "@/lib/auth";
@@ -48,7 +48,7 @@ function SetupEditor({initial,accountKey,preview=false}:{initial:Profile;account
  const availability=useQuery(profileApi.username,!preview&&/^[a-z0-9_]{2,24}$/.test(handle)?{handle}:'skip');
  useEffect(()=>{if(!handleTouched&&availability?.suggestion&&!availability.available&&handle===draft.handle)setDraft(p=>({...p,handle:availability.suggestion}));},[availability,handleTouched,handle,draft.handle]);
  useEffect(()=>{try{if(draft.onboardingStep===3&&!preview)localStorage.removeItem(storageKey);else localStorage.setItem(storageKey,JSON.stringify({version:1,profile:draft}));}catch{}},[draft,storageKey]);
- useEffect(()=>{heading.current?.focus();if(!preview)trackDatafastGoal("onboarding_step_viewed",{step});},[step,preview]);
+ useEffect(()=>{heading.current?.focus();if(!preview)captureEvent("onboarding_step_viewed",{step});},[step,preview]);
  const available=preview||handle===draft.handle&&availability?.available===true;
  function update(input:ProfileInput){setDraft(p=>({...p,...input}));}
  async function advance(skipped=false){
@@ -57,9 +57,9 @@ function SetupEditor({initial,accountKey,preview=false}:{initial:Profile;account
   setBusy(true);setError('');
   try{
    if(!preview)await save({profile:fields(draft),step,items:draft.items});
-   if(!preview)trackDatafastGoal("onboarding_step_completed",{step,skipped});
+   if(!preview)captureEvent("onboarding_step_completed",{step,skipped});
    setDraft(p=>({...p,onboardingStep:Math.max(p.onboardingStep??0,step)}));
-   if(step===3){if(!preview)trackDatafastGoal("onboarding_finished");if(preview){localStorage.removeItem("stage-profile-preview-signed-out");localStorage.setItem("stage-profile-preview",JSON.stringify({...draft,onboardingStep:3}));}else localStorage.removeItem(storageKey);const destination=finishPath();window.location.assign(preview?`${destination}${destination.includes('?')?'&':'?'}preview=1`:destination);}
+   if(step===3){if(!preview)captureEvent("onboarding_finished");if(preview){localStorage.removeItem("stage-profile-preview-signed-out");localStorage.setItem("stage-profile-preview",JSON.stringify({...draft,onboardingStep:3}));}else localStorage.removeItem(storageKey);const destination=finishPath();window.location.assign(preview?`${destination}${destination.includes('?')?'&':'?'}preview=1`:destination);}
    else setStep((step+1) as Step);
   }catch(e){setError(e instanceof Error?e.message:'Could not save. Please try again.');}finally{setBusy(false)}
  }

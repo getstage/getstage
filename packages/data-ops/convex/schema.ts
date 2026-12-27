@@ -451,6 +451,8 @@ export default defineSchema({
     usageChoice: v.optional(v.union(v.literal("mac"), v.literal("ai-tool"))),
     firstPaymentEmailSentAt: v.optional(v.number()),
     // Email drip engine: platform detection + app-download state + opt-out.
+    isMac: v.optional(v.boolean()),
+    // No longer written or read (DataFast is gone); existing users still have it.
     datafastVisitorId: v.optional(v.string()),
     appDownloadedAt: v.optional(v.number()),
     emailUnsubscribedAt: v.optional(v.number()),

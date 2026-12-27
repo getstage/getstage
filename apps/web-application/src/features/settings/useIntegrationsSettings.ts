@@ -7,7 +7,7 @@ import {
 import type { AuthUser } from "@/lib/auth";
 import { SAVED_FEEDBACK, useFeedback } from "@/hooks/useFeedback";
 import { api } from "@/lib/convex";
-import { trackDatafastGoal } from "@/lib/datafast";
+import { captureEvent } from "@/lib/analytics";
 import { googleSheetsUrlSchema } from "@/lib/validation";
 import type {
   AnthropicCredentialSummary,
@@ -295,7 +295,7 @@ export function useIntegrationsSettings({ user, enabled, isPro }: IntegrationsSe
         templateVersion: "v1",
       });
       setGoogleSheetUrl(normalizedUrl);
-      trackDatafastGoal("google_sheets_connected", {
+      captureEvent("google_sheets_connected", {
         source: "settings_integrations",
         import_type: "google_sheet",
       });

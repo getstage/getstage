@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAction } from "convex/react";
 import { api } from "@/lib/convex";
-import { getDatafastCheckoutMetadata, trackDatafastGoal } from "@/lib/datafast";
+import { captureEvent } from "@/lib/analytics";
 import { BillingPeriodToggle, PLANS, PLAN_FEATURES, PlanCard, type BillingCycle, type Tier } from "@stage/project-ui/billing/planCards";
 import { SetupScreen } from "./SetupScreens";
 
@@ -25,10 +25,9 @@ export function Paywall({ title = "Pick your Stage plan", beforeCheckout, return
         source: "onboarding_paywall",
         platform: "web",
         returnPath,
-        ...getDatafastCheckoutMetadata(),
       });
       if (!result.url) throw new Error("Checkout URL missing.");
-      trackDatafastGoal("checkout_started", { source: "onboarding_paywall", billing_cycle: billingPeriod, plan: tier });
+      captureEvent("checkout_started", { source: "onboarding_paywall", billing_cycle: billingPeriod, plan: tier });
       window.location.assign(result.url);
     } catch {
       setError("Could not start checkout. Please try again.");

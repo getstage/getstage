@@ -10,6 +10,7 @@ import { BrandLogoProvider, brandfetchLogoUrl } from "@stage/project-ui";
 import { routeTree } from "./routeTree.gen";
 import { AuthProvider } from "@/lib/auth";
 import { convex } from "@/lib/convex";
+import { startAnalytics } from "@/lib/analytics";
 import "@/styles/globals.css";
 
 // Same setup as Stage for Mac, so the shared screens' Convex queries (convexQuery) work here too.
@@ -43,6 +44,8 @@ declare module "@tanstack/react-router" {
     router: typeof router;
   }
 }
+
+startAnalytics();
 
 const rootEl = document.getElementById("root")!;
 

@@ -41,7 +41,7 @@ export const FLOW_STEPS: Record<EmailEventType, EmailStep[]> = {
     {
       flow: "trial",
       template: "welcome",
-      delayMs: 2 * MIN, // let the DataFast visitor id attach first
+      delayMs: 2 * MIN,
       subject: "Welcome to Stage - download your app",
     },
     {

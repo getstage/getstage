@@ -29,7 +29,7 @@
 - Added unique category/resource metadata, route-aware canonical/Open Graph/Twitter/JSON-LD updates, collection ItemLists, large image previews, and visible article attribution below the summary. Preserved the requested clean headline layout. Existing detailed descriptions, features, FAQs, related links, and official resource links remain crawlable.
 - Worker now runs before static responses to send noindex headers on nonproduction domains and account/onboarding/builder pages, and real 404 responses for unknown blog/solution/resource URLs. API proxy behavior is unchanged. This changes static-request routing and must be smoke-tested on testing hosting before release.
 - Production build and `pnpm --filter stage-app check:seo` pass: unique titles/descriptions, canonical URLs, one H1, valid JSON-LD, image files, and sitemap indexing consistency across all 48 indexable pages. Nine local Worker response checks also pass for public/private/staging routes, missing-page statuses, asset caching, and the unconfigured API response. No push or deployment performed.
-- GEO follows standard crawlability/content-quality guidance; no fabricated citations, reviews, freshness dates, or special AI markup. Existing Datafast tracking remains. Search Console/Bing sitemap submission, indexing checks, live Core Web Vitals, and organic/AI-referral monitoring require the approved deployment and account access. No search rankings or AI citations can be guaranteed.
+- GEO follows standard crawlability/content-quality guidance; no fabricated citations, reviews, freshness dates, or special AI markup. Search Console/Bing sitemap submission, indexing checks, live Core Web Vitals, and organic/AI-referral monitoring require the approved deployment and account access. No search rankings or AI citations can be guaranteed.
 
 ## Production release — 2026-11-04 (prod-v0.2.70)
 
@@ -39,8 +39,9 @@
 
 ## Product analytics — 2026-10-27 (prod-v0.2.66)
 
-- Mac app: PostHog (EU) with autocapture, session replay (inputs masked), users identified by Stage user ID + email, and `run_started` / `run_completed` / `run_failed` / `run_cancelled` per workflow mode. Existing DataFast goals (`checkout_started`, ...) are sent to PostHog too. Key `VITE_POSTHOG_KEY` comes from the GitHub secret `DESKTOP_VITE_POSTHOG_KEY`, set only in the `production` environment, so testing builds send nothing.
-- Website worker: DataFast AI crawler tracking (`@datafast/ai-crawl`). Active only where the Cloudflare secret `DATAFAST_WEBSITE_ID` is set (`stage-app-production`).
+- Mac app: PostHog (EU) with autocapture, session replay (inputs masked), users identified by Stage user ID + email, and `run_started` / `run_completed` / `run_failed` / `run_cancelled` per workflow mode. Product goals (`checkout_started`, ...) are sent to PostHog too. Key `VITE_POSTHOG_KEY` comes from the GitHub secret `DESKTOP_VITE_POSTHOG_KEY`, set only in the `production` environment, so testing builds send nothing.
+- Website: PostHog page views, named goals and sign-in identification on getstage.co only (`src/lib/analytics.ts`, key `VITE_POSTHOG_KEY` in `.env.production`). No autocapture or replay; portal/invite tokens and query strings are removed first. Website events have `$host` = getstage.co, the Mac app has `stage`.
+- DataFast is removed everywhere. The download reminder email uses `users.isMac`, recorded by the website at sign-in.
 - Telemetry Worker allows app version 0.2.66.
 
 ## Production release + Production telemetry — 2026-10-19 (prod-v0.2.65)
@@ -188,7 +189,7 @@ Smoke included one chat session → engine stayed up (no idle shutdown in 0.1.56
 | Tool | Job |
 |------|-----|
 | **Notion** | Tasks, bugs, client portal |
-| **Datafa.st** | Production user analytics |
+| **PostHog** | Production user analytics |
 | **Greptile (Lumenapps)** | PR code review only |
 | **GitHub `getstage/getstage`** | Code + releases |
 | **This file + `ARCHITECTURE.md`** | Dev source of truth |
