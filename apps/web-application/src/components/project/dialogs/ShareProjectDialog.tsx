@@ -79,7 +79,6 @@ export function ShareProjectDialog({
       captureEventOnce("collaborator_invited", `collaborator_invited:${projectId}:${trimmed}`, {
         source: "share_dialog",
         project_id: projectId,
-        invitee_email: trimmed,
       });
 
       if (result.inviteSent) {
